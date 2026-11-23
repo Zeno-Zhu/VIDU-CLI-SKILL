@@ -1,9 +1,10 @@
 {
  "package": "vidu-skill",
  "display": "VIDU-CLI-SKILL（公开包 · WorkBuddy 适配）",
- "version": "2.6.0",
- "built_at": "2026-11-09 12:30:00",
+ "version": "2.8.3",
+ "built_at": "2026-11-09 19:12:00",
  "build": "workbuddy",
  "source_package": "vidu-wanji-skill",
- "source_version": "3.2.0"
+ "source_version": "3.7.1",
+ "synced_at": "2026-11-20"
 }

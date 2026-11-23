@@ -1,0 +1,86 @@
+{
+  "_note": "doors = 流程总表里的门，必须登记阶段/时机/命令/失败处置；manual = 没人调、文档也不提的运维工具。新增门未登记 ⇒ audit_wiring 退出码 2。",
+  "manual": {
+    "audit_wiring": "落位审计本身：加/删脚本后跑一遍（python scripts/audit_wiring.py）",
+    "pack_skill": "发版打包"
+  },
+  "doors": {
+    "project_init": {
+      "phase": "P0",
+      "when": "开工第一步；换项目/渠道/画幅",
+      "cmd": "python \"{skillDir}/scripts/project_init.py\" \"<项目名>\" --check",
+      "on_fail": "缺四问 ⇒ 停，不许开工",
+      "product": "项目配置.json"
+    },
+    "assets_check": {
+      "phase": "P2",
+      "when": "资产盘点写完、进 P3 前",
+      "cmd": "python \"{skillDir}/scripts/assets_check.py\" --file \"…/资产清单.json\" --files --require-final",
+      "on_fail": "缺字段/重名/非 final ⇒ 改清单或补图",
+      "product": "—"
+    },
+    "board_check": {
+      "phase": "P3",
+      "when": "每张设定板渲染完",
+      "cmd": "python \"{skillDir}/scripts/board_check.py\" --file \"…/角色-<名>.txt\" --variant A|B",
+      "on_fail": "结构错 ⇒ 改数据重渲染",
+      "product": "角色-<名>.json/.txt"
+    },
+    "storyboard_check": {
+      "phase": "P5",
+      "when": "分镜表出完 / 审核前后",
+      "cmd": "python \"{skillDir}/scripts/storyboard_check.py\" \"…/EPxx_分镜组.tsv\"",
+      "on_fail": "超上限/单镜组/缺资产 ⇒ 只重切那一组",
+      "product": "_体检.json（可选）"
+    },
+    "shot_language_check": {
+      "phase": "P5.5",
+      "when": "结构门过了、进 P6 绑定前（第②道门：镜头语言，读同一张表）",
+      "cmd": "python \"{skillDir}/scripts/shot_language_check.py\" \"…/EPxx_分镜组.tsv\" --json \"…/EPxx/_镜头语言.json\"",
+      "on_fail": "三件套空列/缺列 或 有行读不进来 ⇒ 退出码 2，只补违规镜；高频套件/同首镜 ⇒ 告警，只改违规组",
+      "product": "_镜头语言.json（可选）"
+    },
+    "bind_assets": {
+      "phase": "P6",
+      "when": "分镜表＋清单就绪",
+      "cmd": "python \"{skillDir}/scripts/bind_assets.py\" --storyboard \"…/EPxx_分镜组.tsv\" --assets \"…/资产清单.json\" --episode N --freeze",
+      "on_fail": "缺图/错名/非 final ⇒ 修清单；pn 由脚本重算",
+      "product": "EPxx_资产绑定.json"
+    },
+    "vidu_check_prompts": {
+      "phase": "P7",
+      "when": "终稿出完（语法门）",
+      "cmd": "python \"{skillDir}/scripts/vidu_check_prompts.py\" --new \"…/EPxx_提示词.txt\" --asset-dir \"…/01_资产库\"",
+      "on_fail": "结构错 ⇒ 只改该组草稿，重跑注入",
+      "product": "—"
+    },
+    "prompt_assemble": {
+      "phase": "P7.5",
+      "when": "草稿写完＋绑定冻结",
+      "cmd": "python \"{skillDir}/scripts/prompt_assemble.py\" --draft \"…_草稿.txt\" --bind \"…/EPxx_资产绑定.json\" --out \"…/EPxx_提示词.txt\"",
+      "on_fail": "注入失败/pn 行数不符 ⇒ 停，改草稿重注入",
+      "product": "EPxx_提示词.txt"
+    },
+    "bind_check": {
+      "phase": "P7.5–P8",
+      "when": "终稿＋作业单齐了（四方对账）",
+      "cmd": "python \"{skillDir}/scripts/bind_check.py\" --bind \"…/EPxx_资产绑定.json\" --prompt \"…/EPxx_提示词.txt\" --jobs \"…/EPxx_jobs.json\" --strict",
+      "on_fail": "pn/vm 序列不一致 ⇒ 回 P6 重绑或 P7 重注入",
+      "product": "—"
+    },
+    "jobs_build": {
+      "phase": "P8",
+      "when": "对账通过后",
+      "cmd": "python \"{skillDir}/scripts/jobs_build.py\" --bind \"…/EPxx_资产绑定.json\" --prompt \"…/EPxx_提示词.txt\" --out \"…/EPxx_jobs.json\"",
+      "on_fail": "顺序/数量不符 ⇒ 停，⛔ 不手改 json",
+      "product": "EPxx_jobs.json"
+    },
+    "vidu": {
+      "phase": "P9",
+      "when": "提交前查额度；提交走 run",
+      "cmd": "python \"{skillDir}/scripts/vidu.py\" check  →  python \"{skillDir}/scripts/vidu.py\" run --jobs \"…/EPxx_jobs.json\"",
+      "on_fail": "额度不足 ⇒ 停；单组失败 ⇒ 按台账只重跑该组",
+      "product": "02_分集工程/EPxx/*.mp4 ＋ 台账"
+    }
+  }
+}

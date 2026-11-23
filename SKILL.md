@@ -2,7 +2,7 @@
 name: vidu-skill
 display_name: 一句话做视频（Vidu 剧本到成片）
 display_name_en: Vidu Studio — Script to Final Cut
-description: 从剧本到成片一条龙，三个入口。①剧本创作：手上没本子，按「无限轮回宇宙」写——世界篇→全剧大纲→逐集剧本→Word，17+12 道质量门脚本硬校验；②漫剧创作：手上有本子，直接盘资产、出角色设定板（固定版式）、出分镜组表、站位预演＋六项审核、写提示词、Vidu 出片；③符创作：把运镜、动作这类本事压成一张 16:9 能力卡。另有商业线（卖货 / 门店 / 企业宣传）走同一套干法。单组时长按渠道（Vidu 16 / H3·即梦2.0 15 / 即梦2.5 固定 30 / Wan3 4–30）、镜数按节奏、单镜不低于 1.2 秒；分镜表只写「这一组用谁」，pn 由脚本绑定并四方对账；设定图整张直接当参考图，不截图不裁切；用户提供的剧本台词一字不改。符和立谱不做也能出片，用户不提就不主动推销。初始化缺 Token 时用宿主网页预览打开登录页、代码块发链接，发取 Token 步骤与参考图（默认已购会员，不推销）。当用户说「写剧本」「写短剧」「无限轮回」「世界篇」「做一集」「做漫剧」「做视频」「做短剧」「做带货片」「门店宣传」「盘资产」「人物设定板」「角色设定板」「分镜组表」「站位预演」「资产绑定」「绑定表」「出场资产」「做个符」「用我的符做」「立个谱」「统一画风」「Vidu」「vidu cli」「剪辑」「剪映」「剪映草稿」「字幕」「素材台账」「vidu-skill」时使用。
+description: 从剧本到成片一条龙，三个入口。①剧本创作：手上没本子，按「无限轮回宇宙」写——世界篇→全剧大纲→逐集剧本→Word，17+12 道质量门脚本硬校验；②漫剧创作：手上有本子，直接盘资产、出角色设定板（固定版式）、出分镜组表、站位预演＋六项审核、写提示词、Vidu 出片；③符创作：把运镜、动作这类本事压成一张 16:9 能力卡。另有商业线（卖货 / 门店 / 企业宣传）走同一套干法。单组时长按渠道（Vidu 16 / H3·即梦2.0 15 / 即梦2.5 固定 30 / Wan3 4–30）、镜数按节奏、单镜不低于 1.2 秒；分镜表只写「这一组用谁」，pn 由脚本绑定并四方对账；设定图整张直接当参考图，不截图不裁切；用户提供的剧本台词一字不改。符和立谱不做也能出片，用户不提就不主动推销。初始化缺 Token 时用宿主网页预览打开登录页、代码块发链接，发取 Token 步骤与参考图（默认已购会员，不推销）。当用户说「写剧本」「写短剧」「无限轮回」「世界篇」「做一集」「做漫剧」「做视频」「做短剧」「做带货片」「门店宣传」「盘资产」「人物设定板」「角色设定板」「分镜组表」「站位预演」「资产绑定」「绑定表」「出场资产」「做个符」「用我的符做」「立个谱」「统一画风」「Vidu」「vidu cli」「剪辑」「剪映」「剪映草稿」「字幕」「素材台账」「剧情电商」「带货短剧」「对标复刻」「照这个写」「vidu-skill」时使用。
 description_zh: 三个入口 + 剪辑收尾，打通剧本、漫剧与商业短片——没本子先按无限轮回宇宙写本子，有本子直接盘资产、出角色设定板、排分镜组、站位预演、六项审核、写提示词，最后提交 Vidu 出片；另有符创作与立谱两个旁支。全程脚本硬校验，用户台词一字不改。
 description_en: End-to-end Vidu video pipeline with three entry points — AI script writing for the infinite-reincarnation universe, storyboard-to-final-cut production, and reusable capability cards. Deterministic quality gates on every stage and strict fidelity to the user's dialogue.
 examples_zh:
@@ -13,7 +13,7 @@ examples_en:
   - Write a one-episode urban reincarnation short and produce the video
   - Here's my script — storyboard it and generate the shots
   - Turn camera-movement techniques into a reusable capability card
-version: 2.6.0
+version: 2.8.3
 author: 老朱
 license: 免费使用（禁止转售、禁止二次分发获利）
 ---
@@ -58,7 +58,7 @@ license: 免费使用（禁止转售、禁止二次分发获利）
 
 ## 这个包长什么样（先看这一张）
 
-**三个入口 + 一个收尾，一条主干。**
+**三个入口 + 两个附件，一条主干。**
 
 ```
 ① 剧本创作（script/）        没本子，先写
@@ -72,6 +72,7 @@ license: 免费使用（禁止转售、禁止二次分发获利）
                               │ 造完回到「写提示词」那一步挂上去
 ③ 符创作（主线之外）          把一类本事压成一张 16:9 的图
 ④ 剪辑交付（收尾，可选）      成片 → 素材台账 → 剪映草稿 / 字幕
+⑤ 剧情电商（只出文案）        对标 → 复刻方案 → 剧本（要拍再接 ②）
 ```
 
 - **主干只有一条**：做片子的顺序永远不变——先有图，再排镜头，**把人站好**，最后写词。
@@ -396,7 +397,7 @@ node "{skillDir}/script/scripts/ir-outline.mjs" assets outline.json > 资产清�
 4. 分镜组表 → 时长按 项目配置；镜数按节奏，单镜 ≥1.2 秒
               每镜写齐：景别 / 角度 / 运镜 / 站位 / 出场资产
 5. 站位预演 → 谁站哪、朝哪、机位在哪侧、上下组接接不接得上（不生图）
-6. 审核优化 → 机器体检 + 六看，改一轮，出终版表                ［停点·脚本］
+6. 审核优化 → 两道机器门（结构 + 镜头语言）+ 六看，改一轮，出终版表  ［停点·脚本］
 7. 资产绑定 → bind_assets.py 从「出场资产」列算 pn，冻结绑定表    ［停点·绑定］
 8. 写提示词 → 照终版表写草稿（pn 留空），prompt_assemble.py 注入  ［停点·提示词］
 9. 出作业单 → jobs_build.py 生成，bind_check.py 四方对账必须 0 差异
@@ -408,12 +409,13 @@ node "{skillDir}/script/scripts/ir-outline.mjs" assets outline.json > 资产清�
 提示词里的【资产盘点】也不手写——`prompt_assemble.py` 从绑定表注入。
 手写 pn 是这套流程唯一必错的环节：人和图一旦错位，成片就是换脸。
 
-四道门跑完再提交，命令都在 `references/22-资产绑定.md`：
+门跑完再提交（四道硬门 + P5.5 的镜头语言门），命令见 `references/22-资产绑定.md` 与 `references/30-分镜组.md`：
 
 ```bash
 python scripts/project_init.py "项目名" --genre 都市短剧 --aspect 9:16 --channel vidu-q4 --resolution 1080p
 python scripts/assets_check.py --file ".../资产清单.json" --files --require-final
 python scripts/storyboard_check.py ".../EP01_分镜组.tsv" --assets ".../资产清单.json" --require-assets
+python scripts/shot_language_check.py ".../EP01_分镜组.tsv"
 python scripts/bind_assets.py --storyboard ".../EP01_分镜组.tsv" --assets ".../资产清单.json" --episode 1 --freeze
 python scripts/prompt_assemble.py --draft ".../EP01_提示词_草稿.txt" --bind ".../EP01_资产绑定.json" --out ".../EP01_提示词.txt"
 python scripts/vidu_check_prompts.py --new ".../EP01_提示词.txt" --config ".../项目配置.json"
@@ -472,11 +474,12 @@ python "{skillDir}/scripts/asset_init.py" 项目名
 
 **第 5 步站位预演，不出图。** 顺着表把站位读一遍：不挡不叠、不跳轴、上下组接得上、每次换位置都有动作由头。改一行字的成本，比改十秒画面低得多。复杂的多人调度才画一张俯视简图，看完就丢，不进资产库。
 
-**第 6 步的产物是改好的表，不是评价。** 跑体检把错误改到 0（`--assets` 指资产清单、`--require-assets` 强制要求出场资产列），再自己看六件事：上下组搭不搭、为剪辑准备够不够、景别衔接顺不顺、运镜合不合理、角度合不合理、该不该加反应镜。**只改一轮**。评估过程不输出给用户，只给终版表和「动了哪几处」。
+**第 6 步的产物是改好的表，不是评价。** 跑两道机器门把错误改到 0（`storyboard_check.py` 管结构与时长，`--assets` 指资产清单、`--require-assets` 强制要求出场资产列；`shot_language_check.py` 管每镜三件套与跨组回声，三件套有空列直接退出码 2），再自己看六件事：上下组搭不搭、为剪辑准备够不够、景别衔接顺不顺、运镜合不合理、角度合不合理、该不该加反应镜。**只改一轮**。评估过程不输出给用户，只给终版表和「动了哪几处」。
 
 ```bash
 python scripts/storyboard_check.py "…/EP01_分镜组.tsv" --config "…/项目配置.json" \
        --assets "…/资产清单.json" --require-assets
+python scripts/shot_language_check.py "…/EP01_分镜组.tsv" --json "…/EP01/_镜头语言.json"
 ```
 
 **第 8 步动笔前，先继承角色设定板上的声音形象，而不是到这一步才决定“有没有声音”。**
@@ -587,9 +590,9 @@ python scripts/vidu.py run --jobs "…/EP01_jobs.json"
 
 ---
 
-## 四、主线之外的三件事
+## 四、主线之外的四件事
 
-这三件是**离开主线去造东西 / 收尾**，造完回主线用。用户主动提才做，他不提，你就待在第三节里。
+这四件是**离开主线去造东西 / 收尾 / 只出文案**，做完回主线用。用户主动提才做，他不提，你就待在第三节里。
 
 ### 4.1 ③ 符创作：把一类本事压成一张图
 
@@ -655,6 +658,31 @@ python scripts/vidu.py run --jobs "…/EP01_jobs.json"
 - 字幕：文本取剧本、时间取词级时间戳；横屏 16:9 / 竖屏 9:16 两档参数。
 - 轻量决策（怎么剪、素材怎么处理、节奏怎么调、画面怎么查）→ `references/50-剪辑与交付.md`。
 - 素材映射与字幕参数 / 三道校验 → `references/51-素材映射与字幕.md`。
+
+### 4.4 剧情电商：对标 → 20 组 → 剧本
+
+用户丢来一条同行的带货短剧，说「照这个写」「仿一版」「换我的品」「剧情电商」时走这里。
+**只出剧本，不出片**；剧本定稿要拍，回第三节走主线。
+
+```
+① 解析  对标 → 《对标解析与复刻策略》              references/prompts/07   800–1500 字
+② 方案  骨架不动、变量换血 → 20 组 + 方案卡         references/prompts/08 + scripts/variants.py
+        门：核心变量差 ≥4、骨架指纹不重复（check 退出 2 = 打回）
+③ 成稿  4–12 分钟剧本（5–8 集，每集 60–90s）       references/prompts/09
+```
+
+**「1:1」只保骨架**：核心梗、因果链、商品进场位置、推广资格；人物性别、地点、职业、信物、商品、金额全可换，**台词一句不抄**。
+
+```bash
+python "{skillDir}/scripts/variants.py" list
+python "{skillDir}/scripts/variants.py" roll --n 20 --bench "…/对标.json"
+python "{skillDir}/scripts/variants.py" check --plan "…/方案卡.json" --bench "…/对标.json" --record
+```
+
+- 十拍骨架、塑品五步、五种商品接口、反同质化六条：`references/60-剧情电商.md`
+- 变量库怎么扩、查重怎么判：`references/61-电商变量库.md`
+- 一个梗怎么拆出三套方案：`references/62-复刻案例.md`
+- ⛔ 不许跳过 ② 直接照对标开写——那就是换皮。
 
 ## 五、生图的两句固定话
 
@@ -802,11 +830,11 @@ python "{skillDir}/scripts/vidu.py" submit --prompt-file G01.txt --image 人物/
 # 批量提交
 python "{skillDir}/scripts/vidu.py" batch --jobs jobs.tsv
 
-# 查进度
-python "{skillDir}/scripts/vidu.py" status
+# 查进度（★ 多剧本并行必须带 --jobs）
+python "{skillDir}/scripts/vidu.py" status --jobs "…/EP01_jobs.json"
 
-# 下载成品
-python "{skillDir}/scripts/vidu.py" pull --out ./out
+# 下载成品（★ 多剧本并行必须带 --jobs）
+python "{skillDir}/scripts/vidu.py" pull --jobs "…/EP01_jobs.json" --out "…/02_分集工程/EP01"
 
 # 生图（做资产板用，角色板一律 16:9，真人题材 --tail min）。
 # ★ 生图默认 normal（6 积分/张），别改成 nopeak 蹭出片额度
@@ -826,6 +854,8 @@ python "{skillDir}/scripts/vidu.py" lib --q 太极 --show 符-太极拳
 
 # 分镜组表体检（写提示词之前必跑，错误必须改到 0）
 python "{skillDir}/scripts/storyboard_check.py" "00_剧本与提示词/EP01/分镜组/EP01_分镜组.tsv"
+# 镜头语言门（读同一张表；三件套空列 ⇒ 退出码 2）
+python "{skillDir}/scripts/shot_language_check.py" "00_剧本与提示词/EP01/分镜组/EP01_分镜组.tsv"
 
 # 音色（两道门，都零计费）
 python "{skillDir}/scripts/voice_lock_check.py" --dir "00_剧本与提示词/_资产提示词"
@@ -835,6 +865,20 @@ python "{skillDir}/scripts/vidu_check_prompts.py" --new 第1集.txt --voice-dir 
 # ★ 台词红线：每句台词都必须能在剧本原文里连续找到（改字/加词/换顺序 = 阻断）
 python "{skillDir}/scripts/vidu_check_prompts.py" --new 第1集.txt --script "00_剧本与提示词/_剧本全文.txt"
 ```
+
+**★★ 多剧本并行必须带 `--jobs`（`status` / `pull` 都是）**
+
+`run` 提交成功会把 `task_id` **回写进作业单**（`task_id` / `task_at` 两个字段）。
+`status` / `pull` 优先认这份、其次认本项目分域的台账 —— 都是按剧本隔离的。
+
+⛔ **`pull` 不带 `--jobs`** 时只能读包目录下的**全局台账**（`out/_台账.json`），
+而它的 key 过去只有组号（`G01`）。两个剧本同时跑，组号必然重名 ⇒ 同 key 互相覆盖：
+A 剧本 `pull` 会拿到 B 的 `task_id`，把 B 的成片下进 A 的目录（还命名成 `G01.mp4`）；
+B 剧本 `run` 还会因为"台账里已有 G01"而**静默跳过提交**。这是 2026-11-18 用户实报的问题。
+
+- ✅ 正确姿势：`run` / `status` / `pull` **三个命令都传同一个 `--jobs`**
+- ⛔ 别用「按分镜组ID 标签去全账号任务列表里找」的第三方办法 —— 没有固定 id 可核对，
+  并发时必然认错。**下载必须从 `task_id` 出发，不能从标签出发。**
 
 **`card` 和 `image` 的几个开关：**
 
@@ -973,6 +1017,7 @@ scripts/                    工具，全 Python，零第三方包
   vidu_check_prompts.py     提示词结构门（含台词对原文逐句核）
   voice_lock_check.py       音色卡门禁：九维 / 基频语速 / 不许撞嗓
   storyboard_check.py       分镜组表体检（时长 / 镜数 / 站位 / 出场资产）
+  shot_language_check.py    ★ 镜头语言门（三件套 / 特写数 / 套件 / 相邻组首镜）
   asset_init.py             建项目骨架：剧本 / 资产库 / 分集工程 / 最终交付
   初始化环境.cmd            双击一键装 Python + 配 Token（用户自己动手时才用得上）
 script/                     ★ ① 剧本模块，node ≥18，零依赖
@@ -1047,3 +1092,8 @@ assets/vidu-token.png       找 Token 的截图
 ---
 
 出品：老朱 · 微信 `wcwsw1`
+
+---
+
+> **维护**：加/删/改名 `scripts/` 下的文件后，跑 `python scripts/audit_wiring.py`
+> （孤儿脚本 = 没人调、文档也不提 ⇒ 退出码 2）。规则见 `references/95-工具落位.json`。

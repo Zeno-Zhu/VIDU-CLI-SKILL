@@ -245,8 +245,29 @@ def main() -> int:
             if typ == "prop" and item.get("bound_to"):
                 continue
             final.append((typ, item, state))
+        # ★ 自己人制式必须挂符（2026-11-14）：自己人把镜头权交给模型，
+        #   模型靠「符」学运镜/表演/构图，不挂符 = 让模型凭手感猜 = 不可复现。
+        own_people = "_自己人" in gid
+        skills = [x for x in final if x[0] == "skill"]
+        assets_only = [x for x in final if x[0] != "skill"]
+        if own_people and not skills:
+            errs.append("组 %s：自己人制式必须挂 ≥1 张符 —— 顺序是「角色/场景/道具优先，符补充」；"
+                        "在出场资产列里加一个 skill 类资产（如 符-真人感表演）" % gid)
+            continue
+
+        # ★ 超限先砍符（资产优先）：角色/场景/道具永不为符让位；符保底保留 1 张。
         if len(final) > max_img:
-            errs.append("组 %s：图片 %d 张 > %s 上限 %d" % (gid, len(final), prof["channel"], max_img))
+            keep_min = 1 if own_people else 0
+            drop = len(final) - max_img
+            droppable = max(len(skills) - keep_min, 0)
+            if drop <= droppable:
+                kept = skills[:len(skills) - drop]
+                warns.append("组 %s：%d 张 > %s 上限 %d —— 按「资产优先」砍掉 %d 张符（保留 %d 张）"
+                             % (gid, len(final), prof["channel"], max_img, drop, len(kept)))
+                final = assets_only + kept
+            else:
+                errs.append("组 %s：图片 %d 张 > %s 上限 %d，且符已砍到 %d 张仍超 —— 减角色/场景/道具"
+                            % (gid, len(final), prof["channel"], max_img, keep_min))
 
         pn = []
         for n, (typ, item, state) in enumerate(final, 1):

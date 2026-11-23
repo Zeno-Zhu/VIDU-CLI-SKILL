@@ -81,6 +81,7 @@ README_MD = """# {name}
 ```bash
 python scripts/asset_init.py --help
 python scripts/storyboard_check.py 00_剧本与提示词/EP01/分镜组/EP01_分镜组.tsv
+python scripts/shot_language_check.py 00_剧本与提示词/EP01/分镜组/EP01_分镜组.tsv
 ```
 """
 

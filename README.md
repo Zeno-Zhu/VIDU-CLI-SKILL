@@ -17,6 +17,10 @@
 有剧本就能开工。都市、悬疑、玄幻、动漫，都行。
 一集两分钟，一天能做几集。
 
+**剧情电商（对标复刻）**
+丢一条同行的带货短剧进来，先出解析、再给 20 组「骨架不动、变量换血」的方案，挑一组落方案卡，最后按硬格式出 4–12 分钟剧本。
+1:1 只保骨架：核心梗、因果链、商品进场位置、推广资格；人物、地点、职业、商品全可换，台词一句不抄。核心变量差 <4 或骨架指纹撞了，脚本直接打回。
+
 **资产不会挂错**：分镜组表只写「这一组用谁」（出场资产列），pn 编号由脚本按「角色→场景→道具→符」算好并冻结；
 提示词里的【资产盘点】、作业单里的图片顺序，全部从绑定表派生。人和图错位 → 成片换脸，这条链上不允许手写 pn。
 
@@ -383,6 +387,14 @@ references/提示词自检表.md      提示词合不合规，对着改
 references/50-剪辑与交付.md     剪辑决策：片型 / 剪法 / 素材 / 节奏 / 画面检查
 references/51-素材映射与字幕.md  素材台账三道校验 + 横竖屏字幕参数 + ASS 烧录
 references/符的方法论.md        符之间怎么派生、装不下怎么拆、做完怎么算合格
+references/60-剧情电商.md       ★ 对标复刻：十拍骨架 / 塑品 / 切入 / 反同质化
+references/61-电商变量库.md     16 组变量 × 20 选项的扩写与查重
+references/62-复刻案例.md       ★ 同一个梗拆出三套可开写方案
+references/prompts/07-电商-对标解析.md   《对标解析与复刻策略》模板
+references/prompts/08-电商-变量方案.md   20 组组合 + 方案卡模板
+references/prompts/09-电商-剧本格式.md   分集 / 场次 / △ / 对白 / CTA 硬格式
+assets/电商/变量库.json         剧情电商变量库（16×20）
+assets/电商/骨架台账.json       查重登记（默认空）
 templates/character_board.A.txt  A 版角色板骨架（Vidu / H3，声线上板）
 templates/character_board.B.txt  B 版角色板骨架（即梦 / Wan3，声线走 wav）
 scripts/project_init.py       P0：四问落 项目配置.json（类型 / 画幅 / 渠道 / 分辨率）
@@ -397,7 +409,9 @@ scripts/jobs_build.py         ★ P8：作业单（images 顺序 = 绑定表）
 scripts/vidu.py               内置客户端：提交 / 查询 / 下载 / 生图 / 做符 / 符库
 scripts/asset_init.py         一句话建好项目目录（剧本 / 资产库 / 分集 / 交付）
 scripts/storyboard_check.py   分镜组表体检：时长、碎镜、站位、出场资产列、空镜、景别
+scripts/shot_language_check.py 镜头语言门：每镜三件套、特写数、套件、相邻组首镜（读同一张表）
 scripts/init_env.py           环境检查（cmd 里调的就是它）
+scripts/variants.py           剧情电商：变量抽签 / 方案卡 / 查重
 jianying-editor/             ★ 剪映草稿自动化（开源 MIT，按原样集成）
 assets/vidu-token.png         找 Token 的位置截图（缺 Token 时 AI 会直接把这张图发给你）
 out/符/_库.json               你的符库索引（谁管什么、什么时候调）

@@ -45,7 +45,20 @@ EMPTY_RATIO_GROUP = 0.40
 EMPTY_RATIO_ALL = 0.25
 EMOTION_MAX = 4.5
 SIZE_DOMINANT = 0.55
-CHARS_PER_SEC = 4.0
+# 运镜分布（全片统计）：大量固定 / 大量推 = 不合理（见 references/31-分镜组审核.md）
+MOVE_STATIC_MAX = 0.50    # 固定镜头占比上限
+MOVE_PUSH_MAX = 0.40      # 推镜（推 + 微推）占比上限
+MOVE_DOMINANT = 0.60      # 单一运镜垄断线
+# ── 中文台词时长口径（2026-11-14 统一，与漫剧创作主线 spec 同源）──────────────
+# 组级：需要秒 = 汉字数 ÷ RATE_PLAN + (段数−1) × SEG_GAP + 段数 × SEG_HEADTAIL
+# 段 = 同一说话人连续台词合并成一段；换人就 +1（见 references/30-分镜组.md §三）
+RATE_PLAN = 4.5          # 规划速率（字/秒）= 成片有声段实测净语速 4.4~5.3 取下沿
+SEG_GAP = 0.30           # 段间静音
+SEG_HEADTAIL = 0.15      # 每段裁静音后保留的头尾
+DENSITY_LO = 3.3         # 组级密度下限：低于此 = 档位给多了（不合格）
+DENSITY_TARGET = (3.6, 4.2)   # 目标区间
+SPEED_LIMIT = 4.2        # 超速红线：高于此 = 念不完
+CHARS_PER_SEC = RATE_PLAN  # 兼容旧名（别处引用）
 
 ASSET_NAMES = set()
 REQUIRE_ASSETS = False
@@ -428,9 +441,23 @@ def check(shots):
 
         if has_dur:
             chars = sum(len(CJK.findall(s.line)) for s in ss)
-            if chars and chars > total * CHARS_PER_SEC:
-                warns.append("%s：台词 %d 字，%.1fs 装不下（上限约 %d 字）—— 拆组或砍字"
-                             % (tag, chars, total, int(total * CHARS_PER_SEC)))
+            if chars:
+                # 段数 = 有台词的分镜数（同镜多句算一段，偏保守）
+                segs = sum(1 for s in ss if CJK.search(s.line or ""))
+                need = chars / RATE_PLAN + max(segs - 1, 0) * SEG_GAP + segs * SEG_HEADTAIL
+                density = chars / total if total > 0 else 0
+                if need > total + 0.05:
+                    warns.append("%s：台词 %d 字／%d 段，需要 %.1fs，本组只有 %.1fs —— 装不下，拆组或减字"
+                                 "（⛔ 不靠加速语速硬塞）" % (tag, chars, segs, need, total))
+                elif density < DENSITY_LO:
+                    warns.append("%s：台词密度 %.2f 字/秒（<%.1f）—— 档位给多了；能并组就并，"
+                                 "或补反应镜／动作落点，⛔ 不靠拉长语速填" % (tag, density, DENSITY_LO))
+                elif density > SPEED_LIMIT:
+                    warns.append("%s：台词密度 %.2f 字/秒（>%.1f）—— 超速，念不完；拆组或砍字"
+                                 % (tag, density, SPEED_LIMIT))
+                elif density < DENSITY_TARGET[0]:
+                    infos.append("%s：密度 %.2f 字/秒，落在偏松区 %.1f~%.1f，能并组就并回来"
+                                 % (tag, density, DENSITY_LO, DENSITY_TARGET[0]))
 
     if has_dur:
         if empty_all / total_all > EMPTY_RATIO_ALL:
@@ -441,6 +468,28 @@ def check(shots):
             if topd / total_all > SIZE_DOMINANT:
                 warns.append("全片：%s 占 %.0f%%（>%.0f%%）—— 单一景别过重，注意拉远或推近"
                              % (top, topd / total_all * 100, SIZE_DOMINANT * 100))
+
+        # 运镜分布：大量固定 / 大量推，都是「没设计」的表现
+        if has_move:
+            mv = {}
+            for s in shots:
+                k = norm_move(s.move)
+                if k:
+                    mv[k] = mv.get(k, 0) + 1
+            n_mv = sum(mv.values())
+            if n_mv:
+                static_r = mv.get("固定", 0) / n_mv
+                push_r = (mv.get("推", 0) + mv.get("微推", 0)) / n_mv
+                if static_r > MOVE_STATIC_MAX:
+                    warns.append("全片：固定镜头占 %.0f%%（>%.0f%%）—— 像 PPT 不像戏；"
+                                 "该动的地方给推/跟/移，或换角度" % (static_r * 100, MOVE_STATIC_MAX * 100))
+                if push_r > MOVE_PUSH_MAX:
+                    warns.append("全片：推镜（推+微推）占 %.0f%%（>%.0f%%）—— 只会推；"
+                                 "补拉/摇/移/跟，或干脆切固定" % (push_r * 100, MOVE_PUSH_MAX * 100))
+                top_m, top_n = max(mv.items(), key=lambda kv: kv[1])
+                if n_mv >= 10 and top_m != "固定" and top_n / n_mv > MOVE_DOMINANT:
+                    warns.append("全片：%s 一种运镜占 %.0f%%（>%.0f%%）—— 运镜语汇太单一"
+                                 % (top_m, top_n / n_mv * 100, MOVE_DOMINANT * 100))
 
     if len(groups) > 1 and has_dur:
         infos.append("平均每组 %.1fs，共 %d 组" % (total_all / len(groups), len(groups)))

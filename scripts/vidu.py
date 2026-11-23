@@ -29,6 +29,7 @@ Token 五个来源，先找到先用：
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import mimetypes
@@ -52,9 +53,13 @@ MAX_IMAGES, MAX_AUDIOS, MAX_PROMPT_CHARS = 9, 3, 8000
 DEFAULT_RATIO = "9:16"
 DEFAULT_RESOLUTION = "1080p"
 VIDEO_MODEL = "3.4"
-IMG_MODELS = {"fast": "3.2_image_2_5_fast",
-              "pro": "3.2_image_2_5_pro",
-              "base": "3.2_image_2"}
+# ★ 生图型号唯一真源（2026-11-18 切 2.6：服务端已上线，1080p 促销 6 积分/张）。
+#   ⚠ 官方 vidu-cli 至 v0.2.39 的 MODEL_VERSIONS 白名单仍无 2.6（本地即拦），本包直连 HTTP 不经那层。
+IMG_MODELS = {"fast": "3.2_image_2_6_fast",
+              "pro": "3.2_image_2_6_pro",       # ★ 默认
+              "base": "3.2_image_2",
+              "legacy": "3.2_image_2_5_pro",    # 仅回退（1080p 恒 10 积分）
+              "legacy-fast": "3.2_image_2_5_fast"}
 IMG_MODEL = IMG_MODELS["pro"]
 
 INFLIGHT = ("created", "queueing", "preparation", "scheduling", "processing")
@@ -413,6 +418,29 @@ def quote_image(api, payload):
 
 
 # ─────────────────────── 台账 ───────────────────────
+def _proj_key(jobs_path):
+    """项目指纹 = 作业单所在目录。用于给台账记录**分域**。
+
+    为什么需要它：台账默认是包目录下的**全局单文件**，key 只用组号（G01）。
+    两个剧本并行时组号必然重名 ⇒ 同 key 互相覆盖。加上项目前缀后：
+      `<剧本目录名>@<目录hash6>::G01` 与 `...::G01` 是两条独立记录，不再互踩。
+    """
+    if not jobs_path:
+        return "global"
+    d = os.path.dirname(os.path.abspath(jobs_path))
+    return "%s@%s" % (os.path.basename(d) or "root",
+                      hashlib.md5(d.encode("utf-8")).hexdigest()[:6])
+
+
+def _led_key(jobs_path, jid):
+    return "%s::%s" % (_proj_key(jobs_path), jid)
+
+
+def _strip_key(k):
+    """台账 key → 给人看的组号（去掉项目前缀）。"""
+    return k.split("::", 1)[1] if "::" in k else k
+
+
 def load_ledger(path):
     if path and os.path.isfile(path):
         try:
@@ -425,6 +453,41 @@ def load_ledger(path):
 def save_ledger(path, data):
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+def _stamp_jobs(path, data, jid, tid, at):
+    """★ 提交成功后把 task_id 写回**作业单**（项目内文件，原子替换）。
+
+    为什么必须写作业单，而不只写台账：
+      台账默认落在包目录 `out/_台账.json`，是**全局单文件**，且以「组号」为主键
+      （`led[job["id"]] = …`）。两个剧本并行时组号必然都叫 G01/G02 ⇒ 同 key 覆盖：
+
+          A 提交 G01 → led["G01"] = taskA
+          B 提交 G01 → led["G01"] = taskB      ← 覆盖
+          A pull     → 读到 taskB ⇒ B 的成片下进 A 的目录（还命名成 G01.mp4）
+
+      同时 `run` 的判重也是按组号（`j["id"] not in led`）⇒ B 剧本会发现"G01 已存在"
+      **静默跳过提交**，用户以为跑完了，实际漏组。这是 2026-11-18 用户实报的问题。
+
+      作业单本来就一副本一份，task_id 又是平台返回的全局唯一不可变 id ⇒ 写这里天然隔离。
+    """
+    jobs = data.get("jobs") if isinstance(data, dict) else data
+    if not isinstance(jobs, list):
+        return False
+    hit = False
+    for j in jobs:
+        if isinstance(j, dict) and j.get("id") == jid:
+            j["task_id"] = str(tid)
+            j["task_at"] = at
+            hit = True
+            break
+    if not hit:
+        return False
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+    return True
 
 
 def pick_url(c, allow_watermark=False):
@@ -543,8 +606,10 @@ def cmd_submit(a):
     tid = str(r.get("id"))
     print("task_id = %s" % tid)
     led = load_ledger(a.ledger)
-    led[job["id"]] = {"task_id": tid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                      "duration": job["duration"]}
+    # 单条提交没有 --jobs ⇒ 用提示词文件所在目录当项目指纹，与 run 同项目时 key 一致
+    _pk_src = getattr(a, "jobs", "") or getattr(a, "prompt_file", "") or ""
+    led[_led_key(_pk_src, job["id"])] = {"task_id": tid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                         "duration": job["duration"]}
     save_ledger(a.ledger, led)
     print("台账已记：%s" % a.ledger)
     return 0
@@ -570,8 +635,9 @@ def cmd_batch(a):
                      "audios": [x.strip() for x in auds.split(",") if x.strip()],
                      "duration": int(dur or a.duration)})
     led = load_ledger(a.ledger)
-    todo = [r for r in rows if a.force or r["id"] not in led]
-    print("共 %d 条，待提交 %d 条" % (len(rows), len(todo)))
+    todo = [r for r in rows if a.force or _led_key(a.jobs, r["id"]) not in led]
+    print("共 %d 条，待提交 %d 条（项目指纹 %s）"
+          % (len(rows), len(todo), _proj_key(a.jobs)))
     if not todo:
         print("都提交过了，用 status 看进度")
         return 0
@@ -602,8 +668,8 @@ def cmd_batch(a):
         try:
             res = api.submit(build_video_payload(job, api, a.mode, cache))
             tid = str(res.get("id"))
-            led[r["id"]] = {"task_id": tid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                            "duration": job["duration"]}
+            led[_led_key(a.jobs, r["id"])] = {"task_id": tid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                              "duration": job["duration"]}
             save_ledger(a.ledger, led)
             ok += 1
             print("[%s] → %s" % (r["id"], tid), flush=True)
@@ -627,14 +693,23 @@ def cmd_run(a):
     if a.job:
         jobs = [j for j in jobs if a.job in (j.get("id"), j.get("src_id"))]
     led = load_ledger(a.ledger)
+    pk = _proj_key(a.jobs)
+    # ★ 作业单自带的 task_id 才是**本项目**的真凭据：先灌进台账（带项目分域）。
+    #   台账里只有本项目 key 才算"交过了"，别的剧本的同组号记录不再让本剧本误跳过。
     for j in jobs:
-        if j.get("task_id") and j.get("id") not in led:
-            led[j["id"]] = {"task_id": str(j["task_id"]), "at": j.get("at") or ""}
-    todo = jobs if a.force else [j for j in jobs if j.get("id") not in led]
+        if j.get("task_id"):
+            led[_led_key(a.jobs, j["id"])] = {"task_id": str(j["task_id"]),
+                                              "at": j.get("task_at") or "", "proj": pk}
+    if a.force:
+        todo = list(jobs)
+    else:
+        todo = [j for j in jobs
+                if not j.get("task_id") and _led_key(a.jobs, j["id"]) not in led]
+    print("作业单 %d 组 ｜ 已提交 %d 组 ｜ 待提交 %d 组（项目指纹 %s）"
+          % (len(jobs), len(jobs) - len(todo), len(todo), pk))
     if a.limit:
         todo = todo[:a.limit]
-    print("作业单 %d 组 ｜ 已有台账 %d 组 ｜ 待提交 %d 组"
-          % (len(jobs), len(jobs) - len([j for j in jobs if j.get("id") not in led]), len(todo)))
+        print("--limit %d ⇒ 本次只交前 %d 组" % (a.limit, len(todo)))
     if not todo:
         print("都提交过了，用 status / pull 收片")
         return 0
@@ -656,10 +731,15 @@ def cmd_run(a):
             r = api.submit(payload)
             tid = str(r.get("id"))
             ok.append((jid, tid))
-            led[jid] = {"task_id": tid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                        "duration": j.get("duration")}
+            at = time.strftime("%Y-%m-%dT%H:%M:%S")
+            led[_led_key(a.jobs, jid)] = {"task_id": tid, "at": at,
+                                          "duration": j.get("duration"), "proj": pk}
             save_ledger(a.ledger, led)
-            print("%-22s → %s" % (jid, tid), flush=True)
+            # ★ 回写作业单：pull 以它为准，避免多剧本共用全局台账时串台
+            if _stamp_jobs(a.jobs, d, jid, tid, at):
+                print("%-22s → %s（已回写作业单）" % (jid, tid), flush=True)
+            else:
+                print("%-22s → %s ⚠ 作业单里没找到该组 id，未能回写" % (jid, tid), flush=True)
         except Exception as e:
             fail.append((jid, str(e)))
             print("%-22s ✗ %s" % (jid, e), flush=True)
@@ -670,18 +750,57 @@ def cmd_run(a):
     return 0 if not fail else 1
 
 
+def _resolve_tasks(a):
+    """归属解析（status / pull 共用，避免两处逻辑漂移）。返回 {组号: {task_id, from}}。
+
+    ★★ 谁能证明"这个 task_id 属于本剧本"，只认三者之一：
+        ① 作业单自带的 task_id（提交时回写，最强，按剧本隔离）
+        ② 本项目分域的台账 key（<项目指纹>::G01）
+        ⛔ 全局台账里**别的剧本**的同组号记录 —— 一律不参与（这正是串台的来源）
+    """
+    led = load_ledger(a.ledger)
+    plan = {}
+    if a.jobs:
+        pk = _proj_key(a.jobs)
+        for k, rec in led.items():
+            if k.startswith(pk + "::") and rec.get("task_id"):
+                plan[_strip_key(k)] = {"task_id": rec["task_id"], "from": "ledger"}
+        if os.path.isfile(a.jobs):
+            d = json.load(open(a.jobs, encoding="utf-8"))
+            n = 0
+            for j in (d.get("jobs") if isinstance(d, dict) else d):
+                if j.get("task_id"):
+                    plan[j["id"]] = {"task_id": str(j["task_id"]), "from": "jobs"}
+                    n += 1
+            if n:
+                print("★ 以作业单 task_id 为准：%d 组（按剧本隔离，不读别的剧本的台账）" % n)
+    else:
+        for k, rec in led.items():
+            if rec.get("task_id"):
+                plan[_strip_key(k)] = {"task_id": rec["task_id"], "from": "ledger-global"}
+        if plan:
+            print("⚠ 未传 --jobs：task_id 取自**全局台账**，两个剧本并行时会把对方成片下过来。")
+            print("  ⇒ 正确用法：--jobs <本剧本 jobs.json>")
+
+    # ★ 旧格式台账（v2.8.2 之前，key 是纯组号、没有项目分域）：
+    #   无法证明属于哪个剧本 ⇒ 不参与归属，但**必须说清楚**，否则用户会以为"记录丢了"。
+    legacy = sorted(k for k in led if "::" not in k and (led[k] or {}).get("task_id"))
+    if legacy and a.jobs:
+        print("⚠ 台账里有 %d 条**旧格式**记录（纯组号、无项目分域）：%s%s"
+              % (len(legacy), ", ".join(legacy[:8]), " …" if len(legacy) > 8 else ""))
+        print("   它们分不清属于哪个剧本 ⇒ 本次不参与下载。两条路：")
+        print("   · 已交过的组：把它的 task_id 手工补进作业单对应组（提交时也会自动回写）")
+        print("   · 不确定归属：就当没交过，跑 run --jobs 重交（会重新扣额度，先 --dry-run 看清数量）")
+    return plan
+
+
 def cmd_status(a):
     api = Vidu(account=a.account)
-    led = load_ledger(a.ledger)
-    if a.jobs and os.path.isfile(a.jobs):
-        d = json.load(open(a.jobs, encoding="utf-8"))
-        for j in (d.get("jobs") if isinstance(d, dict) else d):
-            if j.get("task_id"):
-                led.setdefault(j.get("id"), {"task_id": str(j["task_id"])})
-    if not led:
-        sys.exit("台账是空的：%s" % a.ledger)
+    plan = _resolve_tasks(a)
+    if not plan:
+        sys.exit("没有可查的记录：%s（先 run --jobs 提交）" % a.ledger)
     stat = {}
-    for sid, rec in led.items():
+    for sid, rec in plan.items():
         d = api.task(rec["task_id"])
         st = d.get("state", "?")
         stat[st] = stat.get(st, 0) + 1
@@ -696,17 +815,13 @@ def cmd_status(a):
 
 def cmd_pull(a):
     api = Vidu(account=a.account)
-    led = load_ledger(a.ledger)
-    if a.jobs and os.path.isfile(a.jobs):
-        d = json.load(open(a.jobs, encoding="utf-8"))
-        for j in (d.get("jobs") if isinstance(d, dict) else d):
-            if j.get("task_id"):
-                led.setdefault(j.get("id"), {"task_id": str(j["task_id"])})
-    if not led:
-        sys.exit("台账是空的：%s" % a.ledger)
+    plan = _resolve_tasks(a)
+    if not plan:
+        sys.exit("没有可下载的记录：%s（先 run --jobs 提交，或补 --jobs 指定作业单）" % a.ledger)
+
     os.makedirs(a.out, exist_ok=True)
     got = 0
-    for sid, rec in led.items():
+    for sid, rec in plan.items():
         dst = os.path.join(a.out, "%s%s.mp4" % (sid, a.suffix))
         if os.path.isfile(dst) and os.path.getsize(dst) > 1024:
             continue
@@ -1221,7 +1336,8 @@ def main():
     p.add_argument("--out", default=os.path.join(ROOT, "out"))
     p.add_argument("--ratio", default=DEFAULT_RATIO)
     p.add_argument("--resolution", default=DEFAULT_RESOLUTION)
-    p.add_argument("--model", default="pro", help="fast / pro / base")
+    p.add_argument("--model", default="pro",
+                   help="别名见 IMG_MODELS：pro(2.6) / fast(2.6) / base / legacy(2.5 回退)")
     p.add_argument("--count", type=int, default=1)
     p.add_argument("--mode", choices=["normal", "nopeak"], default="normal",
                    help="生图默认花积分；r2i 不支持闲时")

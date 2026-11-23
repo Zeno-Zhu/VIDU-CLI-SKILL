@@ -1,6 +1,36 @@
 # 与 A 包的同步状态
 
-本包（`vidu-skill`，公开精简版）当前 **2.6.0**。
+本包（`vidu-skill`，公开精简版）当前 **2.8.3**。
+
+## 本次同步（2026-11-20，跟 A 包 3.7.1）
+
+| 项 | 变化 | 说明 |
+|---|---|---|
+| 镜头语言门 | **补回 `scripts/shot_language_check.py`** | 2.8.2 同步时漏拷 ⇒ 发布质检判「内置文件缺失」（`30-分镜组.md` 引用）；整份同步，两侧 md5 一致 |
+| 表输入 | 该脚本新增 `.tsv/.csv/.md` 分镜组表 | P5.5 还没有提示词，门必须落在表上：**表看列**（空列 = 阻断）、**提示词看词表** |
+| 文档接线 | `30` §七 第②道门命令 ·`00` P5.5 改 L0＋L3 ·`95` 登记 doors | 11 门全登记，`audit_wiring` 0 孤儿 |
+| 判定修正 | F2 连续同运镜排除固定；固定判定改子串；MOVE 补「跟」 | 与 `storyboard_check.py` 同口径，⛔ 不再一个报一个不报 |
+| 健壮性 | 缺行 / 空文件 / json 写不下去 / 未预期崩溃 ⇒ 一律 `2` | 复核修掉的三处「假通过 / 崩」；json `status` 改 PASS/WARN/BLOCK |
+
+**未同步（有意）**：`references/31-分镜组审核.md`、`scripts/preflight_rehearsal.py`、自己人的符规范 ——
+这三项是 A 包（完整版）的强化，B 包不做自己人制式，不继承。
+
+---
+
+## 上次同步（2026-11-14，跟 A 包 3.5.0）
+
+| 项 | 变化 | 说明 |
+|---|---|---|
+| 中文时长口径 | **组级 need 公式 + 五档句级表** | `references/30-分镜组.md` §3.1、`20` §二.6、`90` C2b、`50`；⛔ 旧「字数 ÷ 3.6」废止 |
+| 分镜检查 | 密度三区间 + 全片运镜分布 | `scripts/storyboard_check.py`（脚本按 SYNC 规则整份同步） |
+| 绑定 | **自己人必挂符 + 超限先砍符** | `scripts/bind_assets.py`（整份同步）；本包只做标准制式，该门对本包不触发，但保持脚本一致 |
+| 工具落位审计 | 新增 `scripts/audit_wiring.py` + `references/95-工具落位.json` | 孤儿脚本退出码 2 |
+| 入口矩阵 | `95-工具落位.json` 的 `doors` 段（本包 10 个门：阶段/时机/命令/失败处置） | 新增门未登记 ⇒ 退出码 2 |
+
+**未同步（有意）**：`references/31-分镜组审核.md`、`scripts/preflight_rehearsal.py`、自己人的符规范 ——
+这三项是 A 包（完整版）的强化，B 包不做自己人制式，不继承。
+
+---
 
 ## 已同步（2026-11-09）
 
@@ -18,6 +48,7 @@
 | 分镜组 | `scripts/storyboard_check.py`、`references/30-分镜组.md` | ✅ |
 | 质检 / 常量 / 流程 / 红线 | `references/40-质检.md`、`90-常量.md`、`00-流程总表.md`、`10-红线.md`、`15-确定性.md` | ✅ |
 | 剪辑模块 | `jianying-editor/`、`references/50`、`references/51` | ✅ 与 A 包逐文件一致 |
+| 剧情电商（2.7.0） | `references/60`、`61`、`62`、`references/prompts/07-09`、`assets/电商/`、`scripts/variants.py` | ✅ 与 A 包同一份 |
 
 ### 删除的旧文件（已被上面取代）
 
@@ -37,14 +68,14 @@
 
 ## 处理原则
 
-A 包（`vidu-wanji-skill` 3.2.0）是数据契约与脚本的主源：**脚本、schema、templates 一律以 A 包为准，改了要同步到本包**。
+A 包（`vidu-wanji-skill` 3.3.0）是数据契约与脚本的主源：**脚本、schema、templates 一律以 A 包为准，改了要同步到本包**。
 B 包只在**表达层**（SKILL / README 的讲法、提示词引导）保持自己的风格。
 
 ⛔ 不要在 B 包单独改脚本逻辑——下次同步会被覆盖；要改先改 A 包，再拷过来。
 
 ## 同步清单（下次照这个走）
 
-1. `scripts/`：`project_init` `channel_profile` `assets_check` `board_build` `board_check` `bind_assets` `bind_check` `jobs_build` `prompt_assemble` `storyboard_check` `vidu_check_prompts` `asset_init`
+1. `scripts/`：`project_init` `channel_profile` `assets_check` `board_build` `board_check` `bind_assets` `bind_check` `jobs_build` `prompt_assemble` `storyboard_check` `shot_language_check` `vidu_check_prompts` `asset_init`
 2. `templates/`：三个文件整套覆盖
 3. `references/`：`00` `10` `15` `20` `21` `22` `30` `40` `90` `角色设定板模板` `资产设定板` `提示词自检表` `音色与配音` `剧本到分镜的交接`
 4. 跑一遍端到端：`project_init → assets_check → board_build/check → storyboard_check → bind_assets → prompt_assemble → vidu_check_prompts → jobs_build → bind_check`
