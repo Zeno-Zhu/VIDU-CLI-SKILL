@@ -41,6 +41,8 @@ import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import vidu_gate  # noqa: E402  额度四态门禁 / 成本预检 / 加速授权（默认不花积分）
 ROOT = os.path.dirname(HERE)
 HOME_DIR = os.path.join(os.path.expanduser("~"), ".vidu-cli-skill")
 
@@ -177,14 +179,29 @@ class Vidu:
             return c, {"_raw": b[:300]}
 
     def quota(self):
-        _, q = self.jget("/vidu/v1/tasks/quota")
-        nq = q.get("nopeak_quota") or {}
-        total, used = nq.get("total") or 0, nq.get("used") or 0
+        """★ 闲时额度 = 资格制（2026-12-05 实测重写）。
+
+        `nopeak_quota.total = 0` 的唯一解释是**该账号没有闲时资格**，
+        ⛔ 不是"不在闲时窗口"、⛔ 不是"额度用完"、⛔ 等到夜里也不会变。
+        ⇒ state 四态：ok / exhausted / noqual / unknown（读不到就不投）。
+        """
+        c, q = self.jget("/vidu/v1/tasks/quota")
+        nq = (q.get("nopeak_quota") if isinstance(q, dict) else None)
+        ok = c == 200 and isinstance(nq, dict)
+        total = int((nq or {}).get("total") or 0)
+        used = int((nq or {}).get("used") or 0)
+        if not ok:
+            state, left = "unknown", 0
+        elif total <= 0:
+            state, left = "noqual", 0
+        elif used >= total:
+            state, left = "exhausted", 0
+        else:
+            state, left = "ok", total - used
         _, me = self.jget("/credit/v1/credits/me")
-        return {"total": total, "used": used,
-                "left": max(0, total - used) if total else 0,
-                "credits": me.get("credits"),
-                "concurrency": me.get("concurrency")}
+        return {"total": total, "used": used, "left": left, "state": state,
+                "credits": (me.get("credits") if isinstance(me, dict) else None),
+                "concurrency": (me.get("concurrency") if isinstance(me, dict) else None)}
 
     def history(self, pagesz=100, pages=1, types=None):
         """最新优先。★ offset = pagesz × page，page=0 才是第一页（2026-10-24 实测）。"""
@@ -319,7 +336,12 @@ def _up(api, path, cache, kind="image", fresh=False):
     return cache[k]
 
 
-def build_video_payload(job, api, mode, cache):
+def build_video_payload(job, api, mode, cache, accelerate=False):
+    """作业 → 报文。`accelerate=True` 时加 `settings.nopeak_accelerated`（半价积分档）。
+
+    ★ 这个开关**不接受作业单覆盖**（见下方检查）：花积分必须用户当场授权，
+      只能从命令行 `--accelerate --confirm-credits` 传进来。
+    """
     dur = int(job.get("duration") or 0)
     if not (VIDU_MIN_SECONDS <= dur <= VIDU_MAX_SECONDS):
         raise RuntimeError("时长 %s 超界（参考生视频 %d—%d 秒）"
@@ -352,6 +374,16 @@ def build_video_payload(job, api, mode, cache):
         "movement_amplitude": "auto",
         "use_trial": False,
     }
+    # ★★ 加速档（2026-12-05 平台新增）：闲时任务半价积分加速（5s=15 / 12s=36 / 16s=48）。
+    #    ⛔ 作业单里写这个键直接报错 —— 花钱的开关不能来自数据文件。
+    if (job.get("settings") or {}).get("nopeak_accelerated"):
+        raise RuntimeError(
+            "⛔ 作业单里不许写 settings.nopeak_accelerated：加速档会花积分，"
+            "只能由用户当场同意后用 --accelerate --confirm-credits 开启")
+    if accelerate:
+        if mode != "nopeak":
+            raise RuntimeError("accelerate 只对 mode=nopeak 有意义（normal 本来就是全价积分）")
+        settings["nopeak_accelerated"] = True
     prompts = [{"type": "text", "content": job["prompt"]}]
     for img in imgs:
         prompts.append({"type": "image", "content": _up(api, _path_of(img), cache, "image")})
@@ -526,8 +558,15 @@ def cmd_check(a):
 def cmd_quota(a):
     api = Vidu(account=a.account)
     q = api.quota()
-    print("闲时 %d/%d（余 %d）｜积分 %s｜进行中 %d"
-          % (q["used"], q["total"], q["left"], q["credits"], len(api.inflight())))
+    print("闲时 %d/%d（余 %d）｜状态 %s｜积分 %s｜进行中 %d"
+          % (q["used"], q["total"], q["left"],
+             vidu_gate.STATE_LABEL.get(q["state"], q["state"]),
+             q["credits"], len(api.inflight())))
+    if q["state"] == "noqual":
+        print("  ⚠ total=0 = 该账号没有闲时资格（不是「不在闲时窗口」）；等多久都不会变成有额度")
+        print("  ⇒ 换有资格的账号；或用户明确同意后用 --accelerate --confirm-credits（半价）")
+    elif q["state"] == "unknown":
+        print("  ⛔ 读不到额度 ⇒ 批量会被门禁拦住（默认不花积分）")
     return 0
 
 
@@ -539,32 +578,39 @@ def cmd_accounts(a):
     for n in sorted(t):
         try:
             q = Vidu(token=t[n]).quota()
-            print("账号%-2s 闲时 %d/%d（余 %d）  积分 %s"
-                  % (n or "-", q["used"], q["total"], q["left"], q["credits"]))
+            print("账号%-2s 闲时 %d/%d（余 %d）　%-6s  积分 %s"
+                  % (n or "-", q["used"], q["total"], q["left"],
+                     vidu_gate.STATE_LABEL.get(q["state"], q["state"]), q["credits"]))
         except Exception as e:
             print("账号%-2s ✗ %s" % (n or "-", e))
     return 0
 
 
-def gate(api, need, quiet=False):
-    """提交前的额度门禁：不够就停（不是等）。"""
+def gate(api, need, quiet=False, accelerate=False):
+    """提交前的额度门禁（★ 四态，宁停不投）：有资格有余量才放行。
+
+    · 耗尽 / **无闲时资格** / 读不到额度 → 一律停（返回 False，调用方 exit 2）
+    · `accelerate=True` 只该来自命令行 `--accelerate`（用户当次明确要求）
+    ⛔ 不做「额度用尽自动切半价加速」这类隐式升级。
+    """
     q = api.quota()
-    left = q["left"]
-    if q["total"] and left < need:
-        print("=" * 66)
-        print(" ⛔ 闲时额度不足 —— 已停止作业（不硬跑到平台报错，也不空转等待）")
-        print("=" * 66)
-        print(" 今日闲时：%d / %d（剩余 %d）" % (q["used"], q["total"], left))
-        print(" 本次需要：%d" % need)
-        print("")
-        print(" ⇒ 二选一：")
-        print("   A. 换账号：改 .env 里的 VIDU_DEFAULT_ACCOUNT，或加 --account N")
-        print("   B. 等明天：额度 0 点重置，明早重跑同一条命令，已完成的组会自动跳过")
-        print("=" * 66)
+    g = vidu_gate.gate_check(q, need, accelerate)
+    if not g["ok"]:
+        vidu_gate.stop_panel(q, need, g["msg"])
         return False
     if not quiet:
-        print("闲时额度：%d/%d，剩余 %d ≥ 本次 %d ⇒ 放行" % (q["used"], q["total"], left, need))
+        print("闲时额度：%d/%d，剩余 %d（状态 %s）≥ 本次 %d ⇒ 放行"
+              % (q["used"], q["total"], q["left"],
+                 vidu_gate.STATE_LABEL.get(q["state"], q["state"]), need))
     return True
+
+
+def _mode_label(mode, accel):
+    """一句话说清这次走的是哪一档 —— ★ 回复里也必须写明。"""
+    if accel:
+        return "nopeak + 加速（★★ 半价积分，仅用户明确要求时使用）"
+    return ("nopeak（闲时创作，0 积分）" if mode == "nopeak"
+            else "normal（★★ 消耗积分｜仅用户明确要求时使用）")
 
 
 # ─────────────────────── 命令：提交 ───────────────────────
@@ -585,6 +631,18 @@ def cmd_submit(a):
            "type": a.type, "model_version": a.model or VIDEO_MODEL,
            "resolution": a.resolution, "count": a.count}
     api = Vidu(account=a.account)
+    accel = bool(getattr(a, "accelerate", False))
+    if a.mode != "nopeak" and accel:
+        print("⛔ --accelerate 只对 --mode nopeak 有意义")
+        return 2
+    print("模式：%s" % _mode_label(a.mode, accel))
+    if not (a.mode == "nopeak" and not accel):
+        _ok, _code = vidu_gate.prepare_cost([job], api, a.mode, accel,
+                                            getattr(a, "confirm_credits", False) or a.dry_run)
+        if not _ok:
+            return _code
+    if a.mode == "nopeak" and not a.dry_run and not gate(api, 1, accelerate=accel):
+        return 2
     if a.dry_run:
         print("[dry] %s %ss 图%d 音%d 模式%s 比例%s"
               % (job["type"], a.duration, len(a.image), len(a.audio), a.mode, a.ratio))
@@ -593,7 +651,7 @@ def cmd_submit(a):
         print(text[:160].replace("\n", " "))
         return 0
     try:
-        payload = build_video_payload(job, api, a.mode, {})
+        payload = build_video_payload(job, api, a.mode, {}, accelerate=accel)
     except RuntimeError as e:
         print("提交失败：%s" % e)
         return 1
@@ -648,11 +706,25 @@ def cmd_batch(a):
         if not a.force:
             return 1
     if a.dry_run:
+        _accel = bool(getattr(a, "accelerate", False))
+        print("模式：%s" % _mode_label(a.mode, _accel))
+        if not (a.mode == "nopeak" and not _accel):
+            vidu_gate.prepare_cost(todo, api, a.mode, _accel, True)
         for r in todo:
             print("[dry] %s %ss 图%d 音%d" % (r["id"], r["duration"],
                                               len(r["images"]), len(r["audios"])))
         return 0
-    if not gate(api, len(todo)):
+    accel = bool(getattr(a, "accelerate", False))
+    if a.mode != "nopeak" and accel:
+        print("⛔ --accelerate 只对 --mode nopeak 有意义")
+        return 2
+    print("模式：%s" % _mode_label(a.mode, accel))
+    if not (a.mode == "nopeak" and not accel):
+        _ok, _code = vidu_gate.prepare_cost(todo, api, a.mode, accel,
+                                            getattr(a, "confirm_credits", False))
+        if not _ok:
+            return _code
+    if a.mode == "nopeak" and not gate(api, len(todo), accelerate=accel):
         return 2
 
     cache, ok, fail = {}, 0, 0
@@ -666,7 +738,7 @@ def cmd_batch(a):
                "duration": r["duration"], "ratio": a.ratio,
                "images": r["images"], "audios": r["audios"], "type": a.type}
         try:
-            res = api.submit(build_video_payload(job, api, a.mode, cache))
+            res = api.submit(build_video_payload(job, api, a.mode, cache, accelerate=accel))
             tid = str(res.get("id"))
             led[_led_key(a.jobs, r["id"])] = {"task_id": tid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                                               "duration": job["duration"]}
@@ -715,19 +787,33 @@ def cmd_run(a):
         return 0
     api = Vidu(account=a.account)
     if a.dry_run:
+        _accel = bool(getattr(a, "accelerate", False))
+        print("模式：%s" % _mode_label(a.mode, _accel))
+        if not (a.mode == "nopeak" and not _accel):
+            vidu_gate.prepare_cost(todo, api, a.mode, _accel, True)
         for j in todo:
             print("[dry] %-22s %ss %s 图%d 音%d %s"
                   % (j.get("id"), j.get("duration"), j.get("ratio") or DEFAULT_RATIO,
                      len(j.get("images") or []), len(j.get("audios") or []), a.mode))
         return 0
-    if not gate(api, len(todo)):
+    accel = bool(getattr(a, "accelerate", False))
+    if a.mode != "nopeak" and accel:
+        print("⛔ --accelerate 只对 --mode nopeak 有意义")
+        return 2
+    print("模式：%s" % _mode_label(a.mode, accel))
+    if not (a.mode == "nopeak" and not accel):
+        _ok, _code = vidu_gate.prepare_cost(todo, api, a.mode, accel,
+                                            getattr(a, "confirm_credits", False))
+        if not _ok:
+            return _code
+    if a.mode == "nopeak" and not gate(api, len(todo), accelerate=accel):
         return 2
 
     cache, ok, fail = {}, [], []
     for j in todo:
         jid = j.get("id")
         try:
-            payload = build_video_payload(j, api, a.mode, cache)
+            payload = build_video_payload(j, api, a.mode, cache, accelerate=accel)
             r = api.submit(payload)
             tid = str(r.get("id"))
             ok.append((jid, tid))
@@ -1284,6 +1370,10 @@ def main():
     p.add_argument("--resolution", default=DEFAULT_RESOLUTION)
     p.add_argument("--type", default="character2video", choices=["character2video", "img2video"])
     p.add_argument("--mode", choices=["nopeak", "normal"], default="nopeak")
+    p.add_argument("--accelerate", action="store_true",
+                   help="★★ 闲时加速档（半价积分 settings.nopeak_accelerated）；仅用户明确要求时用，还须 --confirm-credits")
+    p.add_argument("--confirm-credits", action="store_true",
+                   help="确认本次可以花积分（加速档必填；缺省只报预估成本、不提交）")
     p.add_argument("--model", default="", help="一般不用填（默认 3.4）")
     p.add_argument("--count", type=int, default=1)
     p.add_argument("--name", default="")
@@ -1297,6 +1387,10 @@ def main():
     p.add_argument("--resolution", default=DEFAULT_RESOLUTION)
     p.add_argument("--type", default="character2video")
     p.add_argument("--mode", choices=["nopeak", "normal"], default="nopeak")
+    p.add_argument("--accelerate", action="store_true",
+                   help="★★ 闲时加速档（半价积分 settings.nopeak_accelerated）；仅用户明确要求时用，还须 --confirm-credits")
+    p.add_argument("--confirm-credits", action="store_true",
+                   help="确认本次可以花积分（加速档必填；缺省只报预估成本、不提交）")
     p.add_argument("--duration", type=int, default=12)
     p.add_argument("--pause", type=float, default=1.0)
     p.add_argument("--dry-run", action="store_true")
@@ -1309,6 +1403,10 @@ def main():
     p.add_argument("--job", default="", help="只跑某一组")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--mode", choices=["nopeak", "normal"], default="nopeak")
+    p.add_argument("--accelerate", action="store_true",
+                   help="★★ 闲时加速档（半价积分 settings.nopeak_accelerated）；仅用户明确要求时用，还须 --confirm-credits")
+    p.add_argument("--confirm-credits", action="store_true",
+                   help="确认本次可以花积分（加速档必填；缺省只报预估成本、不提交）")
     p.add_argument("--pause", type=float, default=1.0)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--force", action="store_true")

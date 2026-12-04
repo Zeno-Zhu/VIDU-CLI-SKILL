@@ -1,8 +1,37 @@
 # 与 A 包的同步状态
 
-本包（`vidu-skill`，公开精简版）当前 **2.8.3**。
+本包（`vidu-skill`，公开精简版）当前 **2.8.4**。
 
-## 本次同步（2026-11-20，跟 A 包 3.7.1）
+## 本次同步（2026-12-05，跟 A 包 3.9.20 · 闲时资格制 ＋ 加速档）
+
+| 项 | 变化 | 说明 |
+|---|---|---|
+| 额度判据 | `quota()` 改**四态**（`ok / exhausted / noqual / unknown`） | `total=0` = **没有闲时资格**（不是"不在时段"）；读不到额度也算不可用 |
+| 门禁 | `gate()` 委托 `scripts/vidu_gate.py`：**有资格有余量才放行**，其余一律 `exit 2` | 旧逻辑在 `total=0` 时**放行**，等于让平台按 normal 静默计费 |
+| 加速档 | 新增 `--accelerate --confirm-credits`（半价积分，不占闲时额度） | ⛔ 默认关、⛔ 额度用尽不自动切；提交前先打印预估总积分 |
+| 作业单 | ⛔ 写 `settings.nopeak_accelerated` 直接报错 | 花钱开关不许来自数据文件 |
+| 提交路径 | `submit / batch / run` 三条都过同一道门并打印模式 | `quota / accounts` 也打状态词 |
+| 新增文件 | `scripts/vidu_gate.py`、`tests/test_quota_gate.py`（7 例） | 与 A 包**同一份**（md5 一致）；`audit_wiring` 0 孤儿 |
+| 文档 | SKILL §零/§八、README、`10-红线`、`排错表` 补「0 条=没资格 / 停车不花积分 / 加速档两道确认」 | 现有「专业版 20、旗舰版 200」的档位表保留并补「免费版/标准版 0 条」行 |
+
+**同步方式（2026-12-05 已修）**：旧的整包生成器 `_tools/build_wb.py` 在任何提交里都找不到
+（`git log --all -- _tools` 无记录），所以本次是手抄同源。为让下次可复现，已新增
+`../_tools/sync_wb.py`：
+
+- `--check`：体检。EXACT 文件两侧 md5 必须相同；A 的 `VERSION` 与清单版本锚必须一致；
+  B 的改写类文件必须存在。漂移 ⇒ 退出码 2（发版前 / CI 都可以跑）。
+- `--apply`：把 EXACT 文件（`scripts/vidu_gate.py`、`tests/test_quota_gate.py`）从 A 复制到 B，
+  刷新 `_tools/sync_wb.json` 的 md5 与版本锚。**改写类文件永远不覆盖**。
+
+清单：`../_tools/sync_wb.json`（`source_version` / `synced_at` / `exact` 三块）。
+⇒ 以后同步：`python ../_tools/sync_wb.py --apply`，再按本页表格人工核对改写类。
+
+**未同步（有意）**：`references/31-分镜组审核.md`、`scripts/preflight_rehearsal.py`、自己人的符规范 ——
+这三项是 A 包的强化，B 包不做自己人制式，不继承。
+
+---
+
+## 上次同步（2026-11-20，跟 A 包 3.7.1）
 
 | 项 | 变化 | 说明 |
 |---|---|---|
@@ -17,7 +46,7 @@
 
 ---
 
-## 上次同步（2026-11-14，跟 A 包 3.5.0）
+## 更早一次（2026-11-14，跟 A 包 3.5.0）
 
 | 项 | 变化 | 说明 |
 |---|---|---|
