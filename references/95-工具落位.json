@@ -2,7 +2,8 @@
   "_note": "doors = 流程总表里的门，必须登记阶段/时机/命令/失败处置；manual = 没人调、文档也不提的运维工具。新增门未登记 ⇒ audit_wiring 退出码 2。",
   "manual": {
     "audit_wiring": "落位审计本身：加/删脚本后跑一遍（python scripts/audit_wiring.py）",
-    "pack_skill": "发版打包"
+    "pack_skill": "发版打包",
+    "video-download": "对标采集（可选）：tools/video-download/scripts/dl.py 下片、script_prep.py 抽音频关键帧、script_check.py 卡转写格式；不参与 scripts/ 审计"
   },
   "doors": {
     "project_init": {

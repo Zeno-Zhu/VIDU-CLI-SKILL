@@ -673,11 +673,27 @@ python scripts/vidu.py run --jobs "…/EP01_jobs.json"
 **只出剧本，不出片**；剧本定稿要拍，回第三节走主线。
 
 ```
+⓿ 取片  没有对标片就先下：全平台下载 → 转写稿        tools/video-download/（见下方"取片"）
 ① 解析  对标 → 《对标解析与复刻策略》              references/prompts/07   800–1500 字
 ② 方案  骨架不动、变量换血 → 20 组 + 方案卡         references/prompts/08 + scripts/variants.py
         门：核心变量差 ≥4、骨架指纹不重复（check 退出 2 = 打回）
 ③ 成稿  4–12 分钟剧本（5–8 集，每集 60–90s）       references/prompts/09
+④ 审核  换审稿人视角再读一遍 → 审核报告            references/prompts/10 + scripts/script_review_check.py
+        只出意见、⛔ 不动剧本；报告过门（0/1）才算完
 ```
+
+**取片（可选前置）**：`tools/video-download/` 是内置的全平台下载工具，覆盖视频号/抖音/快手/小红书/B站/YouTube 等。
+
+```bash
+python "{skillDir}/tools/video-download/scripts/dl.py" "<链接或分享文案>" --dir "<项目>/对标" --info   # 先探，不下载
+python "{skillDir}/tools/video-download/scripts/dl.py" "<链接>" --dir "<项目>/对标"
+python "{skillDir}/tools/video-download/scripts/script_prep.py" "<项目>/对标/<片>.mp4" --out "<项目>/对标/<任务>/script"
+```
+
+- 依赖与体检：`python "{skillDir}/tools/video-download/scripts/doctor.py"`（python3.9+ / yt-dlp / ffmpeg；视频号与嗅探另需 node20+ 与 Chrome）
+- 引擎：`ytdlp` 默认；`sniff` 兜底；`sph`（视频号）**实验性、不设默认**，要显式 `--engine sph`
+- ⛔ **只下载你有权保存的内容**；不绕验证码、不破解加密流
+- ⛔ 转写稿只是原料：**必须人工确认**"值不值得复刻、商品在哪、换什么"，再进 ① 解析；不串一键流水线
 
 **「1:1」只保骨架**：核心梗、因果链、商品进场位置、推广资格；人物性别、地点、职业、信物、商品、金额全可换，**台词一句不抄**。
 
@@ -688,6 +704,9 @@ python "{skillDir}/scripts/variants.py" check --plan "…/方案卡.json" --benc
 ```
 
 - 十拍骨架、塑品五步、五种商品接口、反同质化六条：`references/60-剧情电商.md`
+- 开场写不出钩子、要加戏不知加什么：`references/63-开场与戏剧强化.md`
+- 引导与成交的红线（哪些话不能说、CTA 预算）：`references/64-引导与转化合规.md`
+- 平台合规（红/黄分级、四要素、反误杀）：`references/65-平台合规审核.md`
 - 变量库怎么扩、查重怎么判：`references/61-电商变量库.md`
 - 一个梗怎么拆出三套方案：`references/62-复刻案例.md`
 - ⛔ 不许跳过 ② 直接照对标开写——那就是换皮。

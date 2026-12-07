@@ -1,11 +1,18 @@
 {
  "package": "vidu-skill",
  "display": "VIDU-CLI-SKILL（公开包 · WorkBuddy 适配）",
- "version": "2.8.4",
+ "version": "2.9.0",
  "built_at": "2026-11-09 19:12:00",
  "build": "workbuddy",
  "source_package": "vidu-wanji-skill",
  "source_version": "3.9.20",
- "synced_at": "2026-12-05",
- "sync_mode": "hand-port（生成器 _tools/build_wb.py 不在手，脚本整份同源）"
+ "synced_at": "2026-12-07",
+ "sync_mode": "_tools/sync_wb.py（EXACT 逐字 ＋ TREE 整树自动同步；改写类人工对账）",
+ "modules": [
+  "剧本创作",
+  "漫剧创作",
+  "符创作",
+  "剧情电商（只出文案）",
+  "全平台视频下载（可选前置）"
+ ]
 }

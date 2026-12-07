@@ -18,7 +18,9 @@
 一集两分钟，一天能做几集。
 
 **剧情电商（对标复刻）**
-丢一条同行的带货短剧进来，先出解析、再给 20 组「骨架不动、变量换血」的方案，挑一组落方案卡，最后按硬格式出 4–12 分钟剧本。
+丢一条同行的带货短剧进来，先出解析、再给 20 组「骨架不动、变量换血」的方案，挑一组落方案卡，最后按硬格式出 4–12 分钟剧本，
+成稿后还有一道**独立审核**（换审稿人视角，只出意见不改稿）。
+手上没有对标片也行：内置全平台下载工具，视频号/抖音/快手/小红书/B站/YouTube 一条链接存本地，还能把片子还原成转写稿当原料。
 1:1 只保骨架：核心梗、因果链、商品进场位置、推广资格；人物、地点、职业、商品全可换，台词一句不抄。核心变量差 <4 或骨架指纹撞了，脚本直接打回。
 
 **资产不会挂错**：分镜组表只写「这一组用谁」（出场资产列），pn 编号由脚本按「角色→场景→道具→符」算好并冻结；
@@ -164,7 +166,10 @@ python "{skillDir}/scripts/asset_init.py" 我的项目
    机器上没 Python 就你自己装，winget 或者官方安装包静默装都行，
    别让我动手，也别让我去点 .cmd。
 
-4. 没 Token 的时候，AI 走**固定四步**（不绑定账号、不绑定宿主）：
+4. （可选）要用「对标采集/下片」再装三样：`pip install -U yt-dlp`、`ffmpeg`、`ffprobe`；
+   视频号与浏览器嗅探另需 Node 20+ 与 Chrome/Edge。体检：`python "{skillDir}/tools/video-download/scripts/doctor.py"`。
+
+5. 没 Token 的时候，AI 走**固定四步**（不绑定账号、不绑定宿主）：
    ① 有网页预览能力就用 WorkBuddy 内置预览面板打开登录页（换别的 AI 就跳过），
       并且**一定用代码块把链接原样再发一遍**，方便我复制到自己的浏览器：
       https://www.vidu.cn/my-subscription?bonus-code=LAOZHU
@@ -393,9 +398,15 @@ references/符的方法论.md        符之间怎么派生、装不下怎么拆�
 references/60-剧情电商.md       ★ 对标复刻：十拍骨架 / 塑品 / 切入 / 反同质化
 references/61-电商变量库.md     16 组变量 × 20 选项的扩写与查重
 references/62-复刻案例.md       ★ 同一个梗拆出三套可开写方案
+references/63-开场与戏剧强化.md  ★ 开场写不出钩子、要加戏：功能位与加戏方法（不是套模板）
+references/64-引导与转化合规.md  引导/成交红线：续集禁令、动作预算、八条禁区索引
+references/64B-成交与引流.md     成交 CTA 三段式、双 CTA 预算、引流禁区
 references/prompts/07-电商-对标解析.md   《对标解析与复刻策略》模板
 references/prompts/08-电商-变量方案.md   20 组组合 + 方案卡模板
 references/prompts/09-电商-剧本格式.md   分集 / 场次 / △ / 对白 / CTA 硬格式
+references/prompts/10-电商-剧本审核.md   剧本专项审核：六维度 / 四件齐 / 输出格式
+references/65-平台合规审核.md   平台合规：红黄分级 / 四要素 / 速查卡 / 反误杀
+templates/剧本审核报告.md       审核报告骨架（一结论二亮点三问题四合规五建议）
 assets/电商/变量库.json         剧情电商变量库（16×20）
 assets/电商/骨架台账.json       查重登记（默认空）
 templates/character_board.A.txt  A 版角色板骨架（Vidu / H3，声线上板）
@@ -415,6 +426,8 @@ scripts/storyboard_check.py   分镜组表体检：时长、碎镜、站位、�
 scripts/shot_language_check.py 镜头语言门：每镜三件套、特写数、套件、相邻组首镜（读同一张表）
 scripts/init_env.py           环境检查（cmd 里调的就是它）
 scripts/variants.py           剧情电商：变量抽签 / 方案卡 / 查重
+scripts/script_review_check.py 剧本审核报告门（0 过（含告警）/ 2 结构性错；--strict 时告警=1）
+tools/video-download/         全平台视频下载 + 转写（可选前置；内置独立工具，见其 SKILL.md）
 jianying-editor/             ★ 剪映草稿自动化（开源 MIT，按原样集成）
 assets/vidu-token.png         找 Token 的位置截图（缺 Token 时 AI 会直接把这张图发给你）
 out/符/_库.json               你的符库索引（谁管什么、什么时候调）

@@ -6,8 +6,8 @@ vidu-skill · VERSION
 > 上游更新后：`python ../_tools/sync_wb.py --apply` 同步**同源文件**（EXACT 逐字一致），改写类按 `SYNC.md` 人工对齐；
 > ⛔ 共享逻辑（`scripts/vidu_gate.py`、`tests/test_quota_gate.py`）不许在 B 侧单独改 —— 会被体检判漂移。
 
-版本：2.8.4
-版本日期：2026-12-05
+版本：2.9.0
+版本日期：2026-12-07
 固定标识：vidu-skill（文件夹名 / SKILL.md 的 name / 包名，均不随版本变）
 定位：**从剧本到成片的完整流程包**（标准制式 · 一张分镜表 · 自带剧本模块）。
 维护方式：★ 本包是完整版的**精简版**。只拿到本包时，直接改本目录即可（改完同步 `VERSION`）。
