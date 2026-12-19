@@ -1,0 +1,20 @@
+{
+  "code": "vidu-ai-studio",
+  "version": "3.0.0",
+  "type": "skill",
+  "source": "GitHub",
+  "url": "https://github.com/Zeno-Zhu/VIDU-CLI-SKILL",
+  "displayName": "Vidu AI Studio · 短剧制片",
+  "description": "从剧本盘点人物、场景和道具，逐句核对分镜，整理出片作业单。支持离线制作，获准后可用 Vidu 生成视频。",
+  "examplePrompts": [
+    "按这集剧本列出全部资产，给我角色设定板数据和音色卡，先别生图。",
+    "把分镜逐句对回原稿，只修违规组，交终表和实际改动清单。",
+    "用定稿图和分镜生成 Vidu 作业单，核对参考图顺序，只做闲时预演。"
+  ],
+  "itCanHelpYou": [
+    "按原稿分清人物状态、场景和道具，列出还缺哪些图。",
+    "逐句核对台词和音色，检查每组参考图的顺序。",
+    "按授权生成视频，整理素材和剪映草稿。"
+  ],
+  "dependsOn": []
+}

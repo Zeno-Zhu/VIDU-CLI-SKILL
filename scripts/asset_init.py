@@ -24,6 +24,8 @@ import json
 import os
 import re
 import sys
+sys.dont_write_bytecode = True
+from work_paths import output_path
 
 PROJECT_ROOT_DIR = "AI视频项目/剧情电商"
 
@@ -129,6 +131,7 @@ def main():
 
     root = a.root.strip() if a.root else candidate_roots()[0]
     proj = os.path.abspath(os.path.join(root, name))
+    output_path(proj)
 
     if on_c_drive(proj) and not a.allow_c:
         print("这个位置在 C 盘，不建：%s" % proj)

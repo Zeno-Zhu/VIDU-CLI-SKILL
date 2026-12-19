@@ -22,6 +22,8 @@ import json
 import os
 import re
 import sys
+sys.dont_write_bytecode = True
+from work_paths import output_path
 
 C1 = ("参考图仅用于人物长相、发型与服装 / 空间结构与材质，"
       "画面中不得出现多视角拼贴、画中画、分格线、文字标注与色卡。")
@@ -30,7 +32,7 @@ C2 = ("【强制声明】无背景音乐；画面无字幕/台词文字/水印/L
 
 
 def strip_suffix(gid: str) -> str:
-    return re.sub(r"_(自己人|标准|H3|B|C)$", "", gid.strip())
+    return re.sub(r"_(自己人B?|标准|H3|B|C)$", "", gid.strip())
 
 
 def block_for(g) -> str:
@@ -65,10 +67,10 @@ def inject(block: str, g) -> str:
         block = block.replace(new, new + "\n" + C2, 1)
 
     if C1 not in block:
-        if "【质感与一致性】" in block:
+        if re.search(r"【质感与一致性】[^\n]*\n", block):
             block = re.sub(r"(【质感与一致性】[^\n]*\n)", r"\1" + C1 + "\n", block, count=1)
         else:
-            block = block.replace("&&end", "【质感与一致性】\n" + C1 + "\n\n&&end")
+            block = block.rstrip() + "\n【质感与一致性】\n" + C1 + "\n"
     return block
 
 
@@ -130,6 +132,7 @@ def main() -> int:
         print("[dry] %d 组｜%d 字｜将写 %s" % (len(groups), len(out), a.out))
         return 0
 
+    output_path(a.out)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(out)

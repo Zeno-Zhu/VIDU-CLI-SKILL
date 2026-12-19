@@ -25,6 +25,7 @@ import argparse
 import os
 import re
 import sys
+sys.dont_write_bytecode = True
 
 VISUAL = """【必留·人物视觉规范】（保证人物一致性，建议保留）
 右侧人物展示区包含：

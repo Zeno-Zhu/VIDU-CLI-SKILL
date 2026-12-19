@@ -2,12 +2,10 @@
 # -*- coding: utf-8 -*-
 """P6 资产绑定（L2+L3，零 LLM）。
 
-    分镜组表（含「出场资产」列） + 资产清单 → EPxx_资产绑定.json
-
     python scripts/bind_assets.py \
       --storyboard "…/EP01_分镜组.tsv" \
       --assets "…/资产清单.json" \
-      --episode 1 --out "…/EP01_资产绑定.json" --freeze
+      --config "…/项目配置.json" --episode 1 --receipt "…/work/EP01_交接.json" --out "…/EP01_资产绑定.json" --freeze
 
     python scripts/bind_assets.py ... --dry-run
 
@@ -20,119 +18,28 @@ pn 规则（写死）：
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
 import sys
 from datetime import datetime
 
+sys.dont_write_bytecode = True
+from work_paths import output_path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import channel_profile as CP  # noqa: E402
-
-HEADER = {
-    "gid": ["组号", "组", "分镜组", "分镜组id", "group"],
-    "shot": ["分镜", "镜号", "分镜号", "镜头id", "shot"],
-    "dur": ["时长", "秒", "duration", "秒数"],
-    "line": ["台词", "对白", "语音", "说话", "口播", "旁白"],
-    "asset": ["出场资产", "资产", "素材", "参考", "引用"],
-}
-TYPE_ORDER = {"character": 0, "scene": 1, "prop": 2, "skill": 3}
-TYPE_LABEL = {"character": "角色", "scene": "场景", "prop": "道具", "skill": "技能"}
+from binding_table import TYPE_ORDER, media_hashes, cell, read_table, sha, speakers, split_state, tokens
 
 
-def sha(path: str) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def read_table(path: str):
-    raw = [l for l in open(path, encoding="utf-8-sig").read().splitlines() if l.strip()]
-    if not raw:
-        raise ValueError("分镜组表是空的")
-    rows = [r.split("\t") for r in raw] if "\t" in raw[0] else [r.split(",") for r in raw]
-    header = [h.strip() for h in rows[0]]
-    low = [h.lower().replace(" ", "") for h in header]
-    idx = {}
-    for key, names in HEADER.items():
-        for i, h in enumerate(low):
-            if h in [n.lower().replace(" ", "") for n in names]:
-                idx[key] = i
-                break
-    missing = [k for k in ("gid", "dur", "asset") if k not in idx]
-    if missing:
-        raise ValueError("表头缺列：%s\n实际表头：%s\n需要「组号 / 时长 / 出场资产」"
-                         % ("/".join(missing), " | ".join(header)))
-    return rows[1:], idx
-
-
-def cell(row, idx, key):
-    i = idx.get(key)
-    return row[i].strip() if i is not None and i < len(row) else ""
-
-
-def tokens(s: str):
-    parts = re.split(r"[,，、;；\s]+", (s or "").strip())
-    return [p for p in parts if p]
-
-
-def split_state(tok: str):
-    m = re.match(r"^(.+?)[：:](.+)$", tok)
-    return (m.group(1).strip(), m.group(2).strip()) if m else (tok, "")
-
-
-def speakers(line: str):
-    out = []
-    for seg in re.split(r"[；;\n]", line or ""):
-        m = re.match(r"^\s*([^\s：:<>{}]{1,12})\s*[（(]?(?:VO|画外)?[)）]?\s*[：:]", seg)
-        if m:
-            out.append(m.group(1).strip())
-    return out
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description="分镜组 + 资产清单 → 绑定表（pn 唯一来源）")
-    ap.add_argument("--storyboard", required=True)
-    ap.add_argument("--assets", required=True)
-    ap.add_argument("--episode", type=int, required=True)
-    ap.add_argument("--out", default="", help="默认与分镜组表同目录 EPxx_资产绑定.json")
-    ap.add_argument("--config", default="", help="项目配置.json；不给就向上找")
-    ap.add_argument("--freeze", action="store_true", help="写入源文件 sha256")
-    ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--strict", action="store_true")
-    a = ap.parse_args()
-
-    for p in (a.storyboard, a.assets):
-        if not os.path.isfile(p):
-            print("[BLOCK] 找不到文件：%s" % p)
-            return 2
-    cfg_path = a.config or CP.find_config(a.storyboard) or CP.find_config(a.assets)
-    if not cfg_path:
-        print("[BLOCK] 找不到 项目配置.json —— 回 P0 初始化")
-        return 2
-    try:
-        prof = CP.load_config(cfg_path)
-    except Exception as e:
-        print("[BLOCK] 项目配置不合法：%s" % e)
-        return 2
-
-    inv = json.load(open(a.assets, encoding="utf-8"))
+def build_groups(storyboard, assets, episode, prof):
+    with open(assets, encoding="utf-8") as src:
+        inv = json.load(src)
     by_id = {x.get("id"): x for x in inv.get("assets", [])}
     by_name = {x.get("name"): x for x in inv.get("assets", [])}
     if not by_id:
-        print("[BLOCK] 资产清单是空的")
-        return 2
+        raise ValueError("资产清单是空的")
+    rows, idx = read_table(storyboard)
 
-    try:
-        rows, idx = read_table(a.storyboard)
-    except Exception as e:
-        print("[BLOCK] 分镜组表读不进来：%s" % e)
-        return 2
-
-    # 按组聚合
     order, groups = [], {}
     for n, row in enumerate(rows, 2):
         gid = cell(row, idx, "gid")
@@ -184,7 +91,7 @@ def main() -> int:
                         continue
                 else:
                     # 取本集对应的状态；不止一个就报错
-                    hit = [s for s in states if a.episode in (s.get("episodes") or [])]
+                    hit = [s for s in states if episode in (s.get("episodes") or [])]
                     if len(hit) == 1:
                         state = hit[0]["name"]
                     elif len(hit) == 0 and len(states) == 1:
@@ -193,11 +100,11 @@ def main() -> int:
                         errs.append("组 %s：角色「%s」有多个状态，本组必须写「名字:状态」（本集命中：%s）"
                                     % (gid, item["name"], "/".join([s.get("name", "") for s in hit]) or "无"))
                         continue
-                ep_ok = any(state == s.get("name") and a.episode in (s.get("episodes") or [])
+                ep_ok = any(state == s.get("name") and episode in (s.get("episodes") or [])
                             for s in states)
                 if not ep_ok:
                     errs.append("组 %s：角色「%s」的状态「%s」不在第 %d 集"
-                                % (gid, item["name"], state, a.episode))
+                                % (gid, item["name"], state, episode))
                     continue
                 picked.append((typ, item, state))
                 seen_char.add(item["id"])
@@ -307,8 +214,45 @@ def main() -> int:
         })
 
     if errs:
-        for e in errs:
-            print("[BLOCK] " + e)
+        raise ValueError("\n".join(errs))
+    return out_groups, warns
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="分镜组 + 资产清单 → 绑定表（pn 唯一来源）")
+    ap.add_argument("--storyboard", required=True)
+    ap.add_argument("--assets", required=True)
+    ap.add_argument("--episode", type=int, required=True)
+    ap.add_argument("--out", default="", help="默认与分镜组表同目录 EPxx_资产绑定.json")
+    ap.add_argument("--config", default="", help="项目配置.json；不给就向上找")
+    ap.add_argument("--receipt", help="团队交接回执，绑定前校验同一版本")
+    ap.add_argument("--freeze", action="store_true", help="写入源文件 sha256")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--strict", action="store_true")
+    a = ap.parse_args()
+
+    for p in (a.storyboard, a.assets):
+        if not os.path.isfile(p):
+            print("[BLOCK] 找不到文件：%s" % p)
+            return 2
+    cfg_path = a.config or CP.find_config(a.storyboard) or CP.find_config(a.assets)
+    if not cfg_path:
+        print("[BLOCK] 找不到 项目配置.json —— 回 P0 初始化")
+        return 2
+    try:
+        prof = CP.load_config(cfg_path)
+        if a.receipt:
+            from storyboard_delivery import verify_bound
+            verify_bound(a.receipt, a.storyboard, a.assets, cfg_path)
+    except Exception as e:
+        print("[BLOCK] 项目配置或交接回执无效：%s" % e)
+        return 2
+
+    try:
+        out_groups, warns = build_groups(a.storyboard, a.assets, a.episode, prof)
+        digests = media_hashes(cfg_path, out_groups) if a.freeze or a.receipt else {}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print("[BLOCK] %s" % exc)
         return 2
     for w in warns:
         print("[WARN] " + w)
@@ -323,11 +267,14 @@ def main() -> int:
             "assets": os.path.abspath(a.assets),
             "config": os.path.abspath(cfg_path),
             "storyboard_sha256": sha(a.storyboard),
-            "assets_sha256": sha(a.assets),
+            "assets_sha256": sha(a.assets), "media_sha256": digests,
+            "config_sha256": sha(cfg_path),
         },
         "groups": out_groups,
     }
-    if not a.freeze:
+    if a.receipt:
+        out["source"].update(receipt=os.path.abspath(a.receipt), receipt_sha256=sha(a.receipt))
+    elif not a.freeze:
         out.pop("source", None)
 
     sb_dir = os.path.dirname(os.path.abspath(a.storyboard))
@@ -341,6 +288,7 @@ def main() -> int:
                   + " ".join("pn%d=%s" % (p["n"], p["name"]) for p in g["pn"]))
         return 0
 
+    output_path(dest)
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     with open(dest, "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)

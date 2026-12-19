@@ -11,7 +11,7 @@
    读不到额度也不交给平台兜底（那等于允许静默按 normal 计费）。
 ③ **加速档要两道确认**：`--accelerate` + `--confirm-credits`，且先打印预估总积分。
 
-`gate_check` / `prepare_cost` 都是纯判据（只读报价，不建单），可直接单测 —— 见 `tests/test_quota_gate.py`。
+`gate_check` / `prepare_cost` 都是纯判据（只读报价，不建单）。
 """
 from __future__ import annotations
 

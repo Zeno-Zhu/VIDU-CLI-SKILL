@@ -28,78 +28,6 @@ CHANNELS = {
         "fixed_duration_s": None,
         "executor": "vidu",
     },
-    "h3": {
-        "label": "H3",
-        "aliases": ["h3", "h3 api", "h3 dmc", "h3云端"],
-        "group_max_s": 15,
-        "group_prefer_s": [12, 15],
-        "group_min_s": 4,
-        "shot_max_s": 6,
-        "shots_soft_max": 10,
-        "max_images": 9,
-        "prompt_max_chars": 8000,
-        "audio_ref": "none",
-        "board_variant": "A",
-        "aspect_default": "9:16",
-        "resolution_default": "1080p",
-        "resolutions": ["720p", "1080p", "2K"],
-        "fixed_duration_s": None,
-        "executor": "external",
-    },
-    "jimeng-2.0": {
-        "label": "即梦 2.0 / Seedance 2.0",
-        "aliases": ["jimeng2", "jimeng-2.0", "seedance2.0", "sd2.0", "即梦2.0"],
-        "group_max_s": 15,
-        "group_prefer_s": [12, 15],
-        "group_min_s": 4,
-        "shot_max_s": 6,
-        "shots_soft_max": 10,
-        "max_images": 9,
-        "prompt_max_chars": 8000,
-        "audio_ref": "required",
-        "board_variant": "B",
-        "aspect_default": "9:16",
-        "resolution_default": "1080p",
-        "resolutions": ["720p", "1080p", "2K"],
-        "fixed_duration_s": None,
-        "executor": "external",
-    },
-    "jimeng-2.5": {
-        "label": "即梦 2.5 / Seedance 2.5（API）",
-        "aliases": ["jimeng2.5", "seedance2.5", "sd2.5", "即梦2.5", "云鲸"],
-        "group_max_s": 30,
-        "group_prefer_s": [25, 30],
-        "group_min_s": 15,
-        "shot_max_s": 8,
-        "shots_soft_max": 14,
-        "max_images": 12,
-        "prompt_max_chars": None,
-        "audio_ref": "required",
-        "board_variant": "B",
-        "aspect_default": "9:16",
-        "resolution_default": "1080p",
-        "resolutions": ["720p", "1080p", "2K"],
-        "fixed_duration_s": 30,
-        "executor": "external",
-    },
-    "wan3": {
-        "label": "Wan 3",
-        "aliases": ["wan3", "wan 3", "万相3"],
-        "group_max_s": 30,
-        "group_prefer_s": [],
-        "group_min_s": 4,
-        "shot_max_s": 8,
-        "shots_soft_max": 14,
-        "max_images": 12,
-        "prompt_max_chars": None,
-        "audio_ref": "required",
-        "board_variant": "B",
-        "aspect_default": "9:16",
-        "resolution_default": "1080p",
-        "resolutions": ["720p", "1080p", "2K"],
-        "fixed_duration_s": None,
-        "executor": "external",
-    },
 }
 
 
@@ -137,6 +65,8 @@ def load_config(path: str) -> dict:
     base = derive(prof["channel"])
     merged = dict(base)
     merged.update({k: v for k, v in prof.items() if v not in (None, "", [])})
+    if merged.get("executor") != base["executor"]:
+        raise ValueError("执行器与渠道不一致，重新生成配置")
     merged["channel"] = base["channel"]
     merged.setdefault("project", cfg.get("project", ""))
     return merged

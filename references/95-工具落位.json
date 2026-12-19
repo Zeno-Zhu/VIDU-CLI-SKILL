@@ -1,29 +1,27 @@
 {
   "_note": "doors = 流程总表里的门，必须登记阶段/时机/命令/失败处置；manual = 没人调、文档也不提的运维工具。新增门未登记 ⇒ audit_wiring 退出码 2。",
   "manual": {
-    "audit_wiring": "落位审计本身：加/删脚本后跑一遍（python scripts/audit_wiring.py）",
-    "pack_skill": "发版打包",
-    "video-download": "对标采集（可选）：tools/video-download/scripts/dl.py 下片、script_prep.py 抽音频关键帧、script_check.py 卡转写格式；不参与 scripts/ 审计"
+    "audit_wiring": "落位审计本身：加/删脚本后跑一遍（python scripts/audit_wiring.py）"
   },
   "doors": {
     "project_init": {
       "phase": "P0",
-      "when": "开工第一步；换项目/渠道/画幅",
-      "cmd": "python \"{skillDir}/scripts/project_init.py\" \"<项目名>\" --check",
-      "on_fail": "缺四问 ⇒ 停，不许开工",
+      "when": "新制片项目或校验已有配置",
+      "cmd": "python \"{skillDir}/scripts/project_init.py\" \"…/项目配置.json\" --check",
+      "on_fail": "只暂停缺参数的环节",
       "product": "项目配置.json"
     },
     "assets_check": {
       "phase": "P2",
       "when": "资产盘点写完、进 P3 前",
-      "cmd": "python \"{skillDir}/scripts/assets_check.py\" --file \"…/资产清单.json\" --files --require-final",
-      "on_fail": "缺字段/重名/非 final ⇒ 改清单或补图",
+      "cmd": "python \"{skillDir}/scripts/assets_check.py\" --file \"…/资产清单.json\"",
+      "on_fail": "盘点查结构，定稿验图再加 --files --require-final",
       "product": "—"
     },
     "board_check": {
       "phase": "P3",
-      "when": "每张设定板渲染完",
-      "cmd": "python \"{skillDir}/scripts/board_check.py\" --file \"…/角色-<名>.txt\" --variant A|B",
+      "when": "设定板渲染完。无声人物省略 --voice-card，B 版改 --variant B 并省略 --voice-card",
+      "cmd": "python \"{skillDir}/scripts/board_check.py\" --file \"…/角色-姓名.txt\" --variant A --voice-card \"…/音色-姓名.txt\"",
       "on_fail": "结构错 ⇒ 改数据重渲染",
       "product": "角色-<名>.json/.txt"
     },
@@ -44,14 +42,14 @@
     "bind_assets": {
       "phase": "P6",
       "when": "分镜表＋清单就绪",
-      "cmd": "python \"{skillDir}/scripts/bind_assets.py\" --storyboard \"…/EPxx_分镜组.tsv\" --assets \"…/资产清单.json\" --episode N --freeze",
+      "cmd": "python \"{skillDir}/scripts/bind_assets.py\" --storyboard \"…/EPxx_分镜组.tsv\" --assets \"…/资产清单.json\" --episode N --config \"…/项目配置.json\" --receipt \"…/work/EPxx_交接.json\" --freeze",
       "on_fail": "缺图/错名/非 final ⇒ 修清单；pn 由脚本重算",
       "product": "EPxx_资产绑定.json"
     },
     "vidu_check_prompts": {
       "phase": "P7",
       "when": "终稿出完（语法门）",
-      "cmd": "python \"{skillDir}/scripts/vidu_check_prompts.py\" --new \"…/EPxx_提示词.txt\" --asset-dir \"…/01_资产库\"",
+      "cmd": "python \"{skillDir}/scripts/vidu_check_prompts.py\" --new \"…/EPxx_提示词.txt\" --asset-dir \"…/01_资产库\" --script \"…/EPxx_剧本.md\" --voice-dir \"…/_资产提示词\" --storyboard \"…/EPxx_分镜组.tsv\"",
       "on_fail": "结构错 ⇒ 只改该组草稿，重跑注入",
       "product": "—"
     },
@@ -63,25 +61,39 @@
       "product": "EPxx_提示词.txt"
     },
     "bind_check": {
-      "phase": "P7.5–P8",
-      "when": "终稿＋作业单齐了（四方对账）",
-      "cmd": "python \"{skillDir}/scripts/bind_check.py\" --bind \"…/EPxx_资产绑定.json\" --prompt \"…/EPxx_提示词.txt\" --jobs \"…/EPxx_jobs.json\" --strict",
+      "phase": "P8",
+      "when": "作业单构建完和实投前",
+      "cmd": "python \"{skillDir}/scripts/bind_check.py\" --bind \"…/EPxx_资产绑定.json\" --prompt \"…/EPxx_提示词.txt\" --jobs \"…/EPxx_jobs.json\" --assets \"…/资产清单.json\" --strict",
       "on_fail": "pn/vm 序列不一致 ⇒ 回 P6 重绑或 P7 重注入",
       "product": "—"
     },
     "jobs_build": {
       "phase": "P8",
-      "when": "对账通过后",
-      "cmd": "python \"{skillDir}/scripts/jobs_build.py\" --bind \"…/EPxx_资产绑定.json\" --prompt \"…/EPxx_提示词.txt\" --out \"…/EPxx_jobs.json\"",
+      "when": "终稿校验通过后，四方对账前",
+      "cmd": "python \"{skillDir}/scripts/jobs_build.py\" --config \"…/项目配置.json\" --bind \"…/EPxx_资产绑定.json\" --prompt \"…/EPxx_提示词.txt\" --out \"…/EPxx_jobs.json\"",
       "on_fail": "顺序/数量不符 ⇒ 停，⛔ 不手改 json",
       "product": "EPxx_jobs.json"
     },
     "vidu": {
       "phase": "P9",
-      "when": "提交前查额度；提交走 run",
-      "cmd": "python \"{skillDir}/scripts/vidu.py\" check  →  python \"{skillDir}/scripts/vidu.py\" run --jobs \"…/EPxx_jobs.json\"",
-      "on_fail": "额度不足 ⇒ 停；单组失败 ⇒ 按台账只重跑该组",
-      "product": "02_分集工程/EPxx/*.mp4 ＋ 台账"
+      "when": "本地预演后，获准实投另查通道与额度",
+      "cmd": "python \"{skillDir}/scripts/vidu.py\" run --jobs \"…/EPxx_jobs.json\" --mode nopeak --dry-run",
+      "on_fail": "保留本地文件，列明未交组，结果未知先查账",
+      "product": "本地预演记录，实投另有任务台账"
+    },
+    "storyboard_delivery": {
+      "phase": "P5.5",
+      "when": "成员交表及主理人复验",
+      "cmd": "python \"{skillDir}/scripts/storyboard_delivery.py\" --table \"…/EP01_分镜组.tsv\" --script \"…/EP01_剧本.md\" --assets \"…/资产清单.json\" --config \"…/项目配置.json\" --changes \"…/_改动清单.md\" --seal \"…/work/EP01_交接.json\"",
+      "on_fail": "退原成员修，复验用 --verify 替代 --seal",
+      "product": "内部回执"
+    },
+    "voice_lock_check": {
+      "phase": "P3V",
+      "when": "发言人音色卡写完、填 A 版板数据前",
+      "cmd": "python \"{skillDir}/scripts/voice_lock_check.py\" --dir \"…/_资产提示词\"",
+      "on_fail": "补齐音色卡并核锚点串，未完成项不进入写词",
+      "product": "音色-<名>.txt"
     }
   }
 }

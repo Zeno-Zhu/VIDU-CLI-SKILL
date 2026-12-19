@@ -16,6 +16,8 @@ import json
 import os
 import re
 import sys
+sys.dont_write_bytecode = True
+from work_paths import output_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL_DIR = os.path.join(ROOT, "templates")
@@ -178,6 +180,7 @@ def main() -> int:
         print(text[:400] + ("…" if len(text) > 400 else ""))
         return 0
 
+    output_path(out)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

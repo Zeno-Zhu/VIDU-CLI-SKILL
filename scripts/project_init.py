@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P0 项目初始化：四问落盘，缺一项不许开工。
+"""P0 项目初始化：四问落盘，缺项只影响使用该配置的步骤。
 
     python scripts/project_init.py "我的项目" --root "E:/AI视频项目/剧情电商" \
         --genre 都市短剧 --aspect 9:16 --channel vidu-q4 --resolution 1080p
@@ -20,6 +20,8 @@ import json
 import os
 import re
 import sys
+sys.dont_write_bytecode = True
+from work_paths import output_path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import channel_profile as CP  # noqa: E402
@@ -179,6 +181,7 @@ def main() -> int:
         else:
             root = os.path.expanduser("~/AI视频项目/剧情电商")
     proj = os.path.abspath(os.path.join(root, a.name))
+    output_path(proj)
 
     if on_c_drive(proj) and not a.allow_c:
         print("[BLOCK] 这个位置在 C 盘，不建：%s" % proj)

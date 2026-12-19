@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+sys.dont_write_bytecode = True
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import channel_profile as CP  # noqa: E402
@@ -104,7 +105,7 @@ def main() -> int:
             states = x.get("states") or []
             if not states:
                 errs.append("%s 缺 states" % tag)
-            snames, eps = set(), {}
+            snames = set()
             for s in states:
                 sn = s.get("name", "")
                 if not sn:
@@ -119,10 +120,9 @@ def main() -> int:
                     sp = os.path.join(project_dir, "01_资产库", sf)
                     if not os.path.isfile(sp) or os.path.getsize(sp) < 1024:
                         errs.append("%s 状态「%s」文件不存在或 <1KB：%s" % (tag, sn, sp))
-                for ep in (s.get("episodes") or []):
-                    if ep in eps:
-                        errs.append("%s 第 %s 集同时属于状态「%s」和「%s」" % (tag, ep, eps[ep], sn))
-                    eps[ep] = sn
+                episodes = s.get("episodes") or []
+                if any(type(ep) is not int or ep < 1 for ep in episodes) or len(episodes) != len(set(episodes)):
+                    errs.append("%s 状态「%s」集号必须为不重复的正整数" % (tag, sn))
             if len(states) > 3:
                 warns.append("%s 有 %d 个状态（硬规矩 ≤3，优先 1—2）" % (tag, len(states)))
             voice = x.get("voice") or {}

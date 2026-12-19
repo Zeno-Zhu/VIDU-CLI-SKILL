@@ -17,13 +17,16 @@ import json
 import os
 import re
 import sys
+sys.dont_write_bytecode = True
+from work_paths import output_path
+from binding_table import sha
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import channel_profile as CP  # noqa: E402
 
 
 def strip_suffix(gid: str) -> str:
-    return re.sub(r"_(自己人|标准|H3|B|C)$", "", gid.strip())
+    return re.sub(r"_(自己人B?|标准|H3|B|C)$", "", gid.strip())
 
 
 def blocks(text: str):
@@ -124,7 +127,8 @@ def main() -> int:
         return 2
     out = {
         "_note": "由 jobs_build.py 从绑定表 + 提示词生成；pnN↔images[N-1]，vmN↔audios[N-1]。",
-        "source": {"bind": os.path.abspath(a.bind), "prompt": os.path.abspath(a.prompt)},
+        "source": {"bind": os.path.abspath(a.bind), "prompt": os.path.abspath(a.prompt),
+                   "bind_sha256": sha(a.bind), "prompt_sha256": sha(a.prompt)},
         "channel": prof["channel"],
         "defaults": {"resolution": prof["resolution"], "ratio": prof["aspect"], "quantity": 1},
         "constraints": {"max_images": int(prof.get("max_images", 9)), "max_audios": 3,
@@ -139,12 +143,11 @@ def main() -> int:
               % (len(jobs), max([j["n_images"] for j in jobs] or [0]),
                  max([j["n_audios"] for j in jobs] or [0]), CP.summarize(prof)))
         return 0
+    output_path(dest)
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     with open(dest, "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print("[OK] %d 组 → %s" % (len(jobs), dest))
-    if prof["executor"] != "vidu":
-        print("[NOTE] 当前渠道 %s 的执行层不在本包内；本作业单供对应渠道 skill 读取。" % prof["channel"])
     return 0
 
 
